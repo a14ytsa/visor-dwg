@@ -6,7 +6,7 @@
 // el PRIMER punto hacia la línea, polilínea o círculo que tengas bajo el dedo.
 
 import { AcDbLine, AcDbPolyline, AcDbCircle, AcDbOsnapMode } from '@mlightcad/data-model'
-import { AcEdOsnapResolver, AcEdPromptPointOptions } from '@mlightcad/cad-simple-viewer'
+import { AcEdOsnapResolver, AcEdPromptPointOptions, AcEdMarker } from '@mlightcad/cad-simple-viewer'
 
 const PERP = AcDbOsnapMode.Perpendicular
 const EPS = 1e-9
@@ -123,6 +123,23 @@ export function trackCommands (manager) {
 }
 export function debugState () { return { reference } }
 
-// Marca del snap perpendicular: un cuadro (la librería no trae símbolo propio).
+// Marca del snap perpendicular: una T (barra arriba y tallo al centro). La usan tanto
+// el marcador sobre el plano como la lupa que sigue al dedo en el celular.
+const style = document.createElement('style')
+style.textContent = `
+  .ml-marker-perp::before, .ml-marker-perp::after { content: ''; position: absolute; background: currentColor; }
+  .ml-marker-perp::before { left: 0; right: 0; top: 0; height: 2px; }
+  .ml-marker-perp::after { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
+`
+document.head.appendChild(style)
+const origShape = AcEdMarker.prototype.applyShape
+AcEdMarker.prototype.applyShape = function () {
+  origShape.call(this)
+  if (this._type === 'perp') {
+    this._el.classList.add('ml-marker-perp')
+    this._el.style.width = this._size + 'px'
+    this._el.style.height = this._size + 'px'
+  }
+}
 const origMarker = AcEdOsnapResolver.osnapModeToMarkerType
-AcEdOsnapResolver.osnapModeToMarkerType = mode => mode === PERP ? 'rect' : origMarker(mode)
+AcEdOsnapResolver.osnapModeToMarkerType = mode => mode === PERP ? 'perp' : origMarker(mode)

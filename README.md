@@ -48,7 +48,7 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
     Perpendicular y Cercano.
   - *Perpendicular* funciona como en AutoCAD: marca el primer punto y acerca el dedo (o el cursor) a una
     línea o polilínea; el segundo punto cae en el pie de la perpendicular desde el primero. También en
-    círculos (punto del círculo en la dirección del centro). Los tramos en arco de las polilíneas no se
+    círculos (punto del círculo en la dirección del centro). Su marca en pantalla es una T. Los tramos en arco de las polilíneas no se
     consideran. Viene activado de entrada.
 
 ## Modificarla
