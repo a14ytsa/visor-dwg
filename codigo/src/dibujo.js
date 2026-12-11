@@ -1,7 +1,7 @@
 // Herramientas de dibujo al estilo AutoCAD, en español, más un lápiz a mano alzada
 // pensado para el dedo y la opción de guardar lo dibujado (DXF).
 
-import { AcDbPolyline, AcGePoint2d, AcCmColor } from '@mlightcad/data-model'
+import { AcDbPolyline, AcGePoint2d, AcGeBox2d, AcCmColor } from '@mlightcad/data-model'
 
 // [etiqueta, comando de la librería (AutoCAD), icono]
 const DIBUJO = [
@@ -94,7 +94,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     pencil = on
     ink.hidden = !on
     $('penRow').hidden = !on
-    if (on) { cancel(); sizeInk(); selectTool('@lapiz'); msg('Lápiz: dibuja con el dedo, el lápiz óptico o el mouse. Para mover el plano, toca "Lápiz" otra vez.') } else { if (bar.querySelector('.tool.on[data-cmd="@lapiz"]')) selectTool(null); msg('') }
+    if (on) { cancel(); sizeInk(); selectTool('@lapiz'); msg('Lápiz: dibuja con un dedo, el lápiz óptico o el mouse. Con dos dedos haces zoom y mueves el plano.') } else { if (bar.querySelector('.tool.on[data-cmd="@lapiz"]')) selectTool(null); msg('') }
   }
   addEventListener('resize', () => { if (pencil) sizeInk() })
 
@@ -110,17 +110,68 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke()
   }
 
+  // Con un dedo se dibuja; con dos se hace zoom y se mueve el plano (el trazo que
+  // estuviera empezando se descarta). Mientras queden dedos apoyados no se dibuja.
+  const touches = new Map()
+  let gesture = null
+
+  function visibleBox (view, W, H) {
+    const a = view.screenToWorld({ x: 0, y: 0 }), b = view.screenToWorld({ x: W, y: H })
+    return { left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), bottom: Math.min(a.y, b.y), top: Math.max(a.y, b.y) }
+  }
+  function startGesture () {
+    const m = getManager(), view = m && m.curView
+    if (!view) return
+    if (stroke) { stroke = null; g.clearRect(0, 0, ink.width, ink.height) }
+    const r = ink.getBoundingClientRect()
+    const [p1, p2] = [...touches.values()]
+    const c = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
+    const box = visibleBox(view, r.width, r.height)
+    const ww = box.right - box.left, hh = box.top - box.bottom
+    gesture = {
+      W: r.width, H: r.height, ww, hh,
+      d0: Math.max(10, Math.hypot(p1.x - p2.x, p1.y - p2.y)),
+      // punto del plano que estaba bajo el centro de los dos dedos
+      P: { x: box.left + (c.x / r.width) * ww, y: box.top - (c.y / r.height) * hh },
+      raf: 0
+    }
+  }
+  function moveGesture () {
+    if (!gesture || touches.size < 2 || gesture.raf || !gesture.d0) return
+    gesture.raf = requestAnimationFrame(() => {
+      gesture && (gesture.raf = 0)
+      const m = getManager(), view = m && m.curView
+      if (!view || !gesture || touches.size < 2) return
+      const [p1, p2] = [...touches.values()]
+      const c = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }
+      const s = Math.max(0.05, Math.hypot(p1.x - p2.x, p1.y - p2.y) / gesture.d0)
+      const w = gesture.ww / s, h = gesture.hh / s
+      const left = gesture.P.x - (c.x / gesture.W) * w
+      const top = gesture.P.y + (c.y / gesture.H) * h
+      view.zoomTo(new AcGeBox2d({ x: left, y: top - h }, { x: left + w, y: top }), 1)
+    })
+  }
+
   ink.addEventListener('pointerdown', e => {
     e.preventDefault(); ink.setPointerCapture(e.pointerId)
     const r = ink.getBoundingClientRect()
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top })
+      if (touches.size >= 2) { startGesture(); return }
+      if (gesture) return // queda un dedo de un zoom anterior
+    }
     const p = { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp, k: pressureOf(e, 0) }
     p.w = baseWidth * p.k
     stroke = { pts: [p], kSmooth: p.k }
   })
   ink.addEventListener('pointermove', e => {
+    const r = ink.getBoundingClientRect()
+    if (e.pointerType === 'touch' && touches.has(e.pointerId)) {
+      touches.set(e.pointerId, { x: e.clientX - r.left, y: e.clientY - r.top })
+      if (gesture) { moveGesture(); return }
+    }
     if (!stroke) return
     const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]
-    const r = ink.getBoundingClientRect()
     for (const ev of (evs.length ? evs : [e])) {
       const q = stroke.pts[stroke.pts.length - 1]
       const x = ev.clientX - r.left, y = ev.clientY - r.top
@@ -133,7 +184,15 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
       drawSeg(q, p)
     }
   })
-  const endStroke = () => {
+  const endStroke = e => {
+    if (e && e.pointerType === 'touch') {
+      touches.delete(e.pointerId)
+      if (gesture) {
+        if (touches.size === 0) { cancelAnimationFrame(gesture.raf); gesture = null }
+        else if (touches.size === 1) gesture.d0 = 0 // ya no hay pellizco: esperar a soltar
+        return
+      }
+    }
     if (!stroke) return
     const pts = stroke.pts; stroke = null
     g.clearRect(0, 0, ink.width, ink.height)

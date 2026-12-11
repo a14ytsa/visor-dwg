@@ -45,7 +45,7 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
     S Pen o Apple Pencil) o con la velocidad (dedo o mouse: más rápido, más fino), con puntas afinadas.
     Tres grosores (Fino, Medio, Grueso), ocho colores y uno personalizado; se pueden cambiar entre trazo
     y trazo. Cada trazo queda en el plano como polilínea con ancho variable (compatible con AutoCAD).
-    Mientras el lápiz está activo no se mueve el plano: toca "Lápiz" otra vez para volver a navegar.
+    Con el lápiz activo, un dedo dibuja y dos dedos hacen zoom y mueven el plano (no dibujan).
   - *Línea, Polilínea, Rectángulo, Círculo, Arco, Texto, Cota, Nube*: los comandos de AutoCAD (con snaps).
   - *Mover, Copiar, Girar, Desfase, Recortar, Borrar*, *Deshacer / Rehacer* y *Cancelar*.
   - *Guardar* (siempre visible a la derecha de la barra; un punto rojo indica cambios sin guardar): guarda el plano con lo dibujado en "Mis planos" como `<nombre>-editado.dxf` (el original
