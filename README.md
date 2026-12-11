@@ -1,0 +1,58 @@
+# Visor DWG
+
+Visor de planos DWG y DXF que funciona en el navegador, en el computador o en el celular.
+El plano se lee en el propio navegador: no se sube a ningún servidor.
+
+## Contenido del repositorio
+
+- La raíz es la app ya compilada que sirve GitHub Pages (`index.html`, `assets/`, `workers/`, `fonts/`).
+- `codigo/`: el código fuente, por si quieres modificarla.
+
+## Publicarla
+
+1. En GitHub: Settings → Pages → Source: *Deploy from a branch*, rama `main`, carpeta `/ (root)`. O sube la raíz a cualquier hosting con HTTPS: tu propio servidor, cPanel, GitHub Pages, Netlify, Vercel, etc.
+2. Abre la dirección en el navegador.
+
+Importante: **no funciona con doble clic** sobre `index.html` desde tu disco. El navegador bloquea los
+componentes que leen el DWG cuando la página se abre como archivo local. Tiene que servirse desde un servidor.
+
+Para probarla en tu computador, desde la raíz del repositorio:
+
+```
+python -m http.server 8000
+```
+
+y abre http://localhost:8000
+
+## Instalarla en Android
+
+Con la app publicada en HTTPS, ábrela en Chrome → menú ⋮ → **Instalar app** (o "Agregar a la pantalla principal").
+Queda con su propio ícono, en pantalla completa, y después de la primera visita abre sin conexión.
+
+## Uso
+
+- **Abrir plano**: elige un .dwg o .dxf, o arrástralo a la ventana.
+- Zoom con la rueda del ratón o pellizcando; mover arrastrando con un dedo.
+- La barra de herramientas trae capas (Layers), medir (Measure), buscar texto (Find), vistas de presentación (Layout) y notas (Review).
+  Esa barra viene en inglés porque es parte de la librería.
+
+## Modificarla
+
+Desde `codigo/`:
+
+```
+npm install
+npx vite build      # genera la carpeta dist/ (lo que va en la raíz)
+npx vite            # servidor de desarrollo
+```
+
+Las fuentes de AutoCAD (`public/fonts/`) son un subconjunto de 84 fuentes occidentales (unos 2,6 MB). Las fuentes
+chinas y japonesas grandes se dejaron fuera; los textos que las usen se verán con una fuente sustituta.
+
+## Licencias
+
+- Visor: `@mlightcad/cad-simple-viewer` (MIT).
+- Lectura de DWG: `@mlightcad/libredwg-converter` / LibreDWG (**GPL-3.0**). Si distribuyes la app a terceros,
+  la GPL te obliga a ofrecer también su código fuente (la carpeta `codigo/` sirve para eso). Para uso propio o
+  interno no hay obligación.
+- Fuentes: repositorio `mlightcad/cad-data`.

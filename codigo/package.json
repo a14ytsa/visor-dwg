@@ -1,0 +1,18 @@
+{
+  "name": "dwgapp",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@mlightcad/cad-simple-viewer": "^1.8.6",
+    "@mlightcad/libredwg-converter": "^3.16.21",
+    "@mlightcad/libredwg-web": "^0.9.11",
+    "vite": "^8.4.2"
+  }
+}

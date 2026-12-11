@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Visor DWG</title>
+<meta name="claude:search" content="Visor de planos DWG y DXF que funciona en el navegador, también en el celular. Se abre un archivo de AutoCAD desde el dispositivo o arrastrándolo, y se navega con zoom, desplazamiento y control de capas. Interfaz oscura tipo mesa de dibujo con el plano a pantalla completa.">
+<meta name="theme-color" content="#14181d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+/* VOICE: herramienta de obra, sobria y directa
+   IDEA: la mesa de dibujo nocturna de AutoCAD: fondo oscuro, el plano manda
+   PICTURE: el propio plano a pantalla completa; en vacío, un plano tenue de ejemplo dibujado en SVG
+   COLOUR and TYPE: grafito #14181d, línea cian #5cc8ff, acento amarillo obra #ffc531; Archivo + Inter
+   LAYOUT: barra superior delgada, lienzo a toda pantalla, panel de bienvenida centrado */
+:root{color-scheme:dark;--bg:#14181d;--bar:#1c2229;--ink:#e8edf2;--mute:#93a1ae;--line:#5cc8ff;--acc:#ffc531;--edge:#2b333c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:fixed;inset:0 0 auto 0;height:52px;display:flex;align-items:center;gap:10px;padding:0 max(12px,env(safe-area-inset-left));background:var(--bar);border-bottom:1px solid var(--edge);z-index:30}
+.logo{display:flex;align-items:center;gap:8px;font:800 17px/1 Archivo,Inter,sans-serif;letter-spacing:.01em;white-space:nowrap}
+.logo svg{width:24px;height:24px}
+.name{flex:1;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{appearance:none;border:0;border-radius:8px;min-height:40px;padding:0 16px;font:600 15px Inter,system-ui,sans-serif;cursor:pointer;background:var(--acc);color:#1a1400;white-space:nowrap}
+.btn:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--edge)}
+#stage{position:fixed;inset:52px 0 0 0}
+#viewer{position:absolute;inset:0}
+</style>
+<header class="top">
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M14 14l4 4M14 18l4-4" stroke-linecap="round"/></svg>Visor DWG</div>
+  <div class="name" id="fname"></div>
+  <button class="btn ghost" id="openTop" hidden>Abrir otro</button>
+</header>
+
+<style>
+.welcome{position:absolute;inset:0;display:grid;place-items:center;padding:24px;z-index:20;background:radial-gradient(120% 90% at 50% 40%,#1a2027 0%,var(--bg) 70%)}
+.welcome.drag{outline:3px dashed var(--acc);outline-offset:-14px}
+.card{width:min(520px,100%);text-align:center}
+.card svg.plano{width:min(300px,70vw);height:auto;display:block;margin:0 auto 18px}
+.card h1{font:800 clamp(28px,6vw,40px)/1.05 Archivo,Inter,sans-serif;margin:0 0 10px;text-wrap:balance}
+.card p{color:var(--mute);margin:0 auto 22px;max-width:40ch}
+.card .btn{min-height:52px;font-size:17px;padding:0 28px}
+.hint{font-size:13px;color:var(--mute);margin-top:14px}
+.err{margin-top:16px;color:#ffb4a8;font-size:15px}
+</style>
+<main id="stage">
+  <div id="viewer"></div>
+  <section class="welcome" id="welcome">
+    <div class="card">
+      <svg class="plano" viewBox="0 0 300 200" fill="none" stroke="#5cc8ff" stroke-width="1.4" aria-hidden="true">
+        <g opacity=".35" stroke-dasharray="6 4"><path d="M20 40H280M20 100H280M20 160H280M60 10V190M150 10V190M240 10V190"/></g>
+        <path d="M60 40H240V160H60Z" stroke-width="2.4"/>
+        <path d="M150 40V100H240M60 100H110M130 100H150"/>
+        <g fill="#5cc8ff" stroke="none"><rect x="55" y="35" width="10" height="10"/><rect x="145" y="35" width="10" height="10"/><rect x="235" y="35" width="10" height="10"/><rect x="55" y="155" width="10" height="10"/><rect x="145" y="155" width="10" height="10"/><rect x="235" y="155" width="10" height="10"/><rect x="55" y="95" width="10" height="10"/><rect x="235" y="95" width="10" height="10"/></g>
+        <path d="M110 100A20 20 0 0 1 130 80" stroke="#ffc531"/>
+        <path d="M60 180H240M60 176V184M240 176V184" stroke="#ffc531"/>
+      </svg>
+      <h1>Abre tus planos de AutoCAD</h1>
+      <p>DWG o DXF, en el computador o en el celular. El archivo se lee aquí mismo, en tu navegador: no se sube a ningún servidor.</p>
+      <button class="btn" id="openBtn">Abrir plano</button>
+      <div class="hint">o arrástralo a esta ventana</div>
+      <div class="err" id="err" role="alert"></div>
+    </div>
+  </section>
+</main>
+<input type="file" id="file" accept=".dwg,.dxf" hidden>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
