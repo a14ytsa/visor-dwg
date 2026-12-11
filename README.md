@@ -35,6 +35,16 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
 - Zoom con la rueda del ratón o pellizcando; mover arrastrando con un dedo.
 - La barra de herramientas trae capas (Layers), medir (Measure), buscar texto (Find), vistas de presentación (Layout) y notas (Review).
   Esa barra viene en inglés porque es parte de la librería.
+- **Unidades y snaps** (botón arriba a la derecha, aparece al abrir un plano):
+  - *¿En qué unidad está dibujado el plano?*: si el archivo dice una unidad equivocada (por ejemplo,
+    dice milímetros pero está dibujado en metros), elige la correcta y las medidas saldrán bien.
+    Se recuerda por nombre de archivo en ese navegador.
+  - *Snaps al medir*: activa o desactiva Extremo, Punto medio, Centro, Intersección, Cuadrante,
+    Perpendicular y Cercano.
+  - *Perpendicular* funciona como en AutoCAD: marca el primer punto y acerca el dedo (o el cursor) a una
+    línea o polilínea; el segundo punto cae en el pie de la perpendicular desde el primero. También en
+    círculos (punto del círculo en la dirección del centro). Los tramos en arco de las polilíneas no se
+    consideran. Viene activado de entrada.
 
 ## Modificarla
 

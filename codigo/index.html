@@ -36,6 +36,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <header class="top">
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M14 14l4 4M14 18l4-4" stroke-linecap="round"/></svg>Visor DWG</div>
   <div class="name" id="fname"></div>
+  <button class="btn ghost" id="setBtn" hidden aria-haspopup="dialog" aria-controls="panel">Unidades y snaps</button>
   <button class="btn ghost" id="openTop" hidden>Abrir otro</button>
 </header>
 
@@ -70,6 +71,38 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     </div>
   </section>
 </main>
+
+<style>
+.panel{position:fixed;top:60px;right:max(12px,env(safe-area-inset-right));width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 76px);overflow:auto;background:var(--bar);border:1px solid var(--edge);border-radius:12px;padding:18px;z-index:40;box-shadow:0 12px 40px #0008}
+.panel h2{font:700 17px/1.2 Archivo,Inter,sans-serif;margin:0 0 4px}
+.panel h3{font:600 14px Inter,sans-serif;margin:18px 0 8px;color:var(--mute)}
+.panel select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:0 10px}
+.panel .note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.panel .note b{color:var(--acc);font-weight:600}
+.snaps{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.snaps label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.snaps input{width:22px;height:22px;accent-color:var(--acc)}
+.snaps label.hi{color:var(--acc);font-weight:600}
+.panel .row{display:flex;justify-content:flex-end;margin-top:14px}
+@media(max-width:600px){#setBtn{padding:0 10px;font-size:14px}.name{display:none}}
+</style>
+<section class="panel" id="panel" role="dialog" aria-label="Unidades y snaps" hidden>
+  <h2>Unidades y snaps</h2>
+  <h3>¿En qué unidad está dibujado el plano?</h3>
+  <select id="unitSel">
+    <option value="">Según el archivo</option>
+    <option value="6">Metros (m)</option>
+    <option value="5">Centímetros (cm)</option>
+    <option value="4">Milímetros (mm)</option>
+    <option value="1">Pulgadas (in)</option>
+    <option value="2">Pies (ft)</option>
+  </select>
+  <p class="note" id="unitNote"></p>
+  <h3>Snaps al medir</h3>
+  <div class="snaps" id="snaps"></div>
+  <p class="note">Perpendicular: marca el primer punto y acerca el dedo a una línea; el segundo punto cae en el pie de la perpendicular, como en AutoCAD. Si "Cercano" está activo, el perpendicular tiene prioridad.</p>
+  <div class="row"><button class="btn" id="closePanel">Listo</button></div>
+</section>
 <input type="file" id="file" accept=".dwg,.dxf" hidden>
 <script type="module" src="/src/main.js"></script>
 </body>
