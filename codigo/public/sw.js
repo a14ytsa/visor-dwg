@@ -1,11 +1,23 @@
 // Guarda la app para abrirla sin conexión una vez visitada.
-const CACHE = 'visor-dwg-v1'
-self.addEventListener('install', e => self.skipWaiting())
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()))
+// La página (HTML) siempre se revisa contra el servidor para tomar la última versión;
+// los demás archivos llevan un nombre único por versión, así que pueden salir de caché.
+const CACHE = 'visor-dwg-v2'
+self.addEventListener('install', () => self.skipWaiting())
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k)
+  await self.clients.claim()
+})()))
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return
+  const req = e.request
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return
+  const isPage = req.mode === 'navigate' || req.destination === 'document'
   e.respondWith(caches.open(CACHE).then(async c => {
-    try { const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r }
-    catch { return (await c.match(e.request)) || Response.error() }
+    try {
+      const r = await fetch(req, isPage ? { cache: 'no-cache' } : undefined)
+      if (r.ok) c.put(req, r.clone())
+      return r
+    } catch {
+      return (await c.match(req)) || Response.error()
+    }
   }))
 })
