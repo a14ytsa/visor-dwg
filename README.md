@@ -41,12 +41,14 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
 - La barra de herramientas trae capas (Layers), medir (Measure), buscar texto (Find), vistas de presentación (Layout) y notas (Review).
   Esa barra viene en inglés porque es parte de la librería.
 - **Dibujar** (botón arriba, aparece al abrir un plano): barra de herramientas al estilo AutoCAD.
-  - *Lápiz*: dibujo a mano alzada con el dedo o el mouse; cada trazo queda como polilínea en el plano.
-    Colores: rojo, amarillo, cian y blanco. Mientras el lápiz está activo no se mueve el plano: toca
-    otra herramienta o "Lápiz" otra vez para volver a navegar.
+  - *Lápiz*: dibujo a mano alzada con trazo de tinta: el grosor varía con la presión (lápiz óptico como
+    S Pen o Apple Pencil) o con la velocidad (dedo o mouse: más rápido, más fino), con puntas afinadas.
+    Tres grosores (Fino, Medio, Grueso), ocho colores y uno personalizado; se pueden cambiar entre trazo
+    y trazo. Cada trazo queda en el plano como polilínea con ancho variable (compatible con AutoCAD).
+    Mientras el lápiz está activo no se mueve el plano: toca "Lápiz" otra vez para volver a navegar.
   - *Línea, Polilínea, Rectángulo, Círculo, Arco, Texto, Cota, Nube*: los comandos de AutoCAD (con snaps).
   - *Mover, Copiar, Girar, Desfase, Recortar, Borrar*, *Deshacer / Rehacer* y *Cancelar*.
-  - *Guardar*: guarda el plano con lo dibujado en "Mis planos" como `<nombre>-editado.dxf` (el original
+  - *Guardar* (siempre visible a la derecha de la barra; un punto rojo indica cambios sin guardar): guarda el plano con lo dibujado en "Mis planos" como `<nombre>-editado.dxf` (el original
     no se toca) y ofrece descargarlo o, en el celular, compartirlo / guardarlo en Archivos. Se guarda en
     DXF, que AutoCAD abre directamente; guardar en DWG no está disponible.
 - **Unidades y snaps** (botón arriba a la derecha, aparece al abrir un plano):

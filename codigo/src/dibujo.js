@@ -23,31 +23,45 @@ const MODIFICAR = [
   ['Recortar', 'trim', 'M6 4l12 16M18 4L6 20M4 12h6'],
   ['Borrar', 'erase', 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13']
 ]
-const COLORES = [['Rojo', '#ff4040'], ['Amarillo', '#ffd23a'], ['Cian', '#38d6ff'], ['Blanco', '#f2f2f2']]
+const COLORES = [['Rojo', '#ff3b30'], ['Naranja', '#ff9500'], ['Amarillo', '#ffd60a'], ['Verde', '#34c759'],
+  ['Cian', '#32d2ff'], ['Azul', '#2f6bff'], ['Magenta', '#e040fb'], ['Blanco', '#f5f5f5']]
+// Grosor base del trazo en píxeles de pantalla (al zoom en que se dibuja).
+const GROSORES = [['Fino', 1.6], ['Medio', 3.2], ['Grueso', 6.5]]
 
 export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThumb, renderLibrary, onSaved }) {
   const bar = $('drawBar'), toggle = $('drawBtn'), viewer = $('viewer')
   let color = COLORES[0][1]
+  let baseWidth = GROSORES[1][1]
   let pencil = false
   let dirty = false
 
   const icon = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`
   const btn = ([label, cmd, d]) => `<button class="tool" data-cmd="${cmd}" title="${label}">${icon(d)}<span>${label}</span></button>`
   bar.innerHTML = `
-    <div class="grp">${DIBUJO.map(btn).join('')}</div>
-    <div class="grp colors" aria-label="Color del lápiz">${COLORES.map(([n, c], i) =>
-      `<button class="sw${i === 0 ? ' on' : ''}" data-color="${c}" title="${n}" style="--c:${c}" aria-label="Color ${n}"></button>`).join('')}</div>
-    <div class="grp">${MODIFICAR.map(btn).join('')}</div>
-    <div class="grp">
+    <div class="scroller">
+      <div class="grp">${DIBUJO.map(btn).join('')}</div>
+      <div class="grp">${MODIFICAR.map(btn).join('')}</div>
+      <div class="grp">
+        <button class="tool" data-act="redo" title="Rehacer">${icon('M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3')}<span>Rehacer</span></button>
+        <button class="tool" data-act="cancel" title="Cancelar el comando">${icon('M6 6l12 12M18 6L6 18')}<span>Cancelar</span></button>
+      </div>
+    </div>
+    <div class="pinned">
       <button class="tool" data-act="undo" title="Deshacer">${icon('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}<span>Deshacer</span></button>
-      <button class="tool" data-act="redo" title="Rehacer">${icon('M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3')}<span>Rehacer</span></button>
-      <button class="tool" data-act="cancel" title="Cancelar el comando">${icon('M6 6l12 12M18 6L6 18')}<span>Cancelar</span></button>
-      <button class="tool save" data-act="save" title="Guardar">${icon('M5 4h11l3 3v13H5zM8 4v5h8V4M8 20v-6h8v6')}<span>Guardar</span></button>
+      <button class="savebtn" data-act="save" title="Guardar los cambios">${icon('M5 4h11l3 3v13H5zM8 4v5h8V4M8 20v-6h8v6')}<span>Guardar</span></button>
+    </div>
+    <div class="penrow" id="penRow" hidden>
+      <div class="widths" role="group" aria-label="Grosor del lápiz">${GROSORES.map(([n, w], i) =>
+        `<button class="wbtn${i === 1 ? ' on' : ''}" data-width="${w}" title="${n}" aria-label="Grosor ${n}"><i style="width:${Math.round(w * 2 + 3)}px;height:${Math.round(w * 2 + 3)}px"></i><span>${n}</span></button>`).join('')}</div>
+      <div class="colors" role="group" aria-label="Color del lápiz">${COLORES.map(([n, c], i) =>
+        `<button class="sw${i === 0 ? ' on' : ''}" data-color="${c}" title="${n}" style="--c:${c}" aria-label="Color ${n}"></button>`).join('')}
+        <label class="sw custom" title="Otro color" aria-label="Elegir otro color"><input type="color" id="penCustom" value="#ff3b30"></label>
+      </div>
     </div>
     <div class="msg" id="drawMsg" role="status"></div>`
 
   const msg = t => { $('drawMsg').textContent = t }
-  const setDirty = v => { dirty = v; bar.querySelector('.save').classList.toggle('dirty', v) }
+  const setDirty = v => { dirty = v; bar.querySelector('.savebtn').classList.toggle('dirty', v) }
   addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = '' } })
 
   function cancel () {
@@ -60,7 +74,10 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     bar.querySelectorAll('.tool[data-cmd]').forEach(b => b.classList.toggle('on', b.dataset.cmd === cmd))
   }
 
-  // ---------- Lápiz a mano alzada ----------
+  // ---------- Lápiz a mano alzada con presión ----------
+  // Cada trazo se guarda como polilínea con ancho variable por vértice (como en AutoCAD),
+  // así el plano conserva el aspecto de tinta. Con lápiz óptico (S Pen, Apple Pencil) se usa
+  // la presión real; con el dedo o el mouse se simula con la velocidad (rápido = más fino).
   const ink = document.createElement('canvas')
   ink.className = 'ink'
   ink.hidden = true
@@ -76,27 +93,49 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
   function setPencil (on) {
     pencil = on
     ink.hidden = !on
-    if (on) { cancel(); sizeInk(); selectTool('@lapiz'); msg('Lápiz: dibuja con el dedo o el mouse. Para mover el plano, toca otra herramienta o "Lápiz" otra vez.') } else { selectTool(null); msg('') }
+    $('penRow').hidden = !on
+    if (on) { cancel(); sizeInk(); selectTool('@lapiz'); msg('Lápiz: dibuja con el dedo, el lápiz óptico o el mouse. Para mover el plano, toca "Lápiz" otra vez.') } else { if (bar.querySelector('.tool.on[data-cmd="@lapiz"]')) selectTool(null); msg('') }
   }
   addEventListener('resize', () => { if (pencil) sizeInk() })
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
+  function pressureOf (e, speed) {
+    if (e.pointerType === 'pen' && e.pressure > 0) return clamp(0.25 + e.pressure * 1.1, 0.3, 1.35)
+    return clamp(1.25 - speed * 0.35, 0.45, 1.25) // px/ms
+  }
+
+  function drawSeg (p, q) {
+    g.strokeStyle = color; g.lineCap = 'round'; g.lineJoin = 'round'
+    g.lineWidth = Math.max(0.6, (p.w + q.w) / 2)
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); g.stroke()
+  }
 
   ink.addEventListener('pointerdown', e => {
     e.preventDefault(); ink.setPointerCapture(e.pointerId)
     const r = ink.getBoundingClientRect()
-    stroke = [{ x: e.clientX - r.left, y: e.clientY - r.top }]
-    g.strokeStyle = color; g.lineWidth = 2; g.lineJoin = g.lineCap = 'round'
+    const p = { x: e.clientX - r.left, y: e.clientY - r.top, t: e.timeStamp, k: pressureOf(e, 0) }
+    p.w = baseWidth * p.k
+    stroke = { pts: [p], kSmooth: p.k }
   })
   ink.addEventListener('pointermove', e => {
     if (!stroke) return
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]
     const r = ink.getBoundingClientRect()
-    const p = { x: e.clientX - r.left, y: e.clientY - r.top }, q = stroke[stroke.length - 1]
-    if (Math.hypot(p.x - q.x, p.y - q.y) < 2) return
-    stroke.push(p)
-    g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(p.x, p.y); g.stroke()
+    for (const ev of (evs.length ? evs : [e])) {
+      const q = stroke.pts[stroke.pts.length - 1]
+      const x = ev.clientX - r.left, y = ev.clientY - r.top
+      const d = Math.hypot(x - q.x, y - q.y)
+      if (d < 1.5) continue
+      const speed = d / Math.max(1, ev.timeStamp - q.t)
+      stroke.kSmooth = stroke.kSmooth * 0.7 + pressureOf(ev, speed) * 0.3
+      const p = { x, y, t: ev.timeStamp, k: stroke.kSmooth, w: baseWidth * stroke.kSmooth }
+      stroke.pts.push(p)
+      drawSeg(q, p)
+    }
   })
   const endStroke = () => {
     if (!stroke) return
-    const pts = stroke; stroke = null
+    const pts = stroke.pts; stroke = null
     g.clearRect(0, 0, ink.width, ink.height)
     if (pts.length < 2) return
     addPolyline(pts)
@@ -104,7 +143,23 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
   ink.addEventListener('pointerup', endStroke)
   ink.addEventListener('pointercancel', endStroke)
 
-  // Simplifica el trazo (Douglas-Peucker, tolerancia en píxeles) y lo guarda en el plano.
+  // Suaviza posiciones (media móvil), afina las puntas y simplifica conservando la forma.
+  function prepare (pts) {
+    const n = pts.length
+    const sm = pts.map((p, i) => {
+      if (i === 0 || i === n - 1) return { ...p }
+      const a = pts[i - 1], c = pts[i + 1]
+      return { ...p, x: (a.x + 2 * p.x + c.x) / 4, y: (a.y + 2 * p.y + c.y) / 4 }
+    })
+    const taper = Math.min(5, Math.floor(n / 3))
+    for (let i = 0; i < taper; i++) {
+      const f = 0.35 + 0.65 * (i / taper)
+      sm[i].w *= f
+      sm[n - 1 - i].w *= f
+    }
+    return simplify(sm, 0.45)
+  }
+
   function simplify (pts, tol) {
     if (pts.length < 3) return pts
     const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1
@@ -113,27 +168,37 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
       const [a, b] = stack.pop(); let idx = -1, max = 0
       const A = pts[a], B = pts[b], dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1
       for (let i = a + 1; i < b; i++) {
-        const d = Math.abs(dy * pts[i].x - dx * pts[i].y + B.x * A.y - B.y * A.x) / L
-        if (d > max) { max = d; idx = i }
+        const dd = Math.abs(dy * pts[i].x - dx * pts[i].y + B.x * A.y - B.y * A.x) / L
+        const dw = Math.abs(pts[i].w - (A.w + B.w) / 2) // conservar cambios de grosor
+        const score = Math.max(dd, dw * 0.8)
+        if (score > max) { max = score; idx = i }
       }
       if (max > tol && idx > 0) { keep[idx] = 1; stack.push([a, idx], [idx, b]) }
     }
     return pts.filter((_, i) => keep[i])
   }
 
+  const actions = [] // 'trazo' (lápiz) o 'cmd' (comando de la librería), para Deshacer
+  const strokes = []
+
   function addPolyline (screenPts) {
     const m = getManager(), view = m && m.curView, doc = m && m.curDocument
     if (!view || !doc) return
-    const pts = simplify(screenPts, 0.8)
+    const pts = prepare(screenPts)
+    const o = view.screenToWorld({ x: 0, y: 0 }), u = view.screenToWorld({ x: 100, y: 0 })
+    const px = Math.hypot(u.x - o.x, u.y - o.y) / 100 // tamaño de 1 píxel en unidades del plano
     const pl = new AcDbPolyline()
-    pts.forEach((p, i) => { const w = view.screenToWorld(p); pl.addVertexAt(i, new AcGePoint2d(w.x, w.y)) })
+    pts.forEach((p, i) => {
+      const w = view.screenToWorld(p)
+      const next = pts[i + 1] || p
+      pl.addVertexAt(i, new AcGePoint2d(w.x, w.y), 0, p.w * px, next.w * px)
+    })
     try { pl.layer = doc.database.clayer || '0' } catch {}
     try { pl.color = new AcCmColor().setRGBFromCss(color) } catch {}
     doc.database.tables.blockTable.modelSpace.appendEntity(pl)
-    strokes.push(pl)
+    strokes.push(pl); actions.push('trazo')
     setDirty(true)
   }
-  const strokes = [] // trazos del lápiz, por si el deshacer de la librería no los alcanza
 
   // ---------- Barra ----------
   bar.addEventListener('click', async e => {
@@ -141,10 +206,15 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     if (sw) {
       color = sw.dataset.color
       bar.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b === sw))
-      if (!pencil) setPencil(true)
       return
     }
-    const t = e.target.closest('.tool')
+    const wb = e.target.closest('[data-width]')
+    if (wb) {
+      baseWidth = Number(wb.dataset.width)
+      bar.querySelectorAll('.wbtn').forEach(b => b.classList.toggle('on', b === wb))
+      return
+    }
+    const t = e.target.closest('.tool, .savebtn')
     if (!t) return
     const m = getManager()
     if (t.dataset.cmd === '@lapiz') { setPencil(!pencil); return }
@@ -153,17 +223,26 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
       selectTool(t.dataset.cmd)
       msg(t.title + ': sigue las indicaciones en pantalla. "Cancelar" termina el comando.')
       setTimeout(() => m.sendStringToExecute(t.dataset.cmd), 30)
+      actions.push('cmd')
       setDirty(true)
       return
     }
     const act = t.dataset.act
     if (act === 'cancel') { setPencil(false); cancel(); selectTool(null); msg('') }
     if (act === 'undo') {
-      if (pencil && strokes.length) { strokes.pop().erase(); return }
+      if (actions[actions.length - 1] === 'trazo' && strokes.length) {
+        actions.pop(); strokes.pop().erase(); return
+      }
+      actions.pop()
       cancel(); setTimeout(() => m.sendStringToExecute('undo'), 30)
     }
     if (act === 'redo') { cancel(); setTimeout(() => m.sendStringToExecute('redo'), 30) }
     if (act === 'save') guardar()
+  })
+  $('penCustom').addEventListener('input', e => {
+    color = e.target.value
+    bar.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b.classList.contains('custom')))
+    e.target.parentElement.style.setProperty('--c', color)
   })
 
   toggle.addEventListener('click', () => {
@@ -221,7 +300,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
   }
 
   return {
-    reset () { setPencil(false); strokes.length = 0; setDirty(false); msg('') },
+    reset () { setPencil(false); strokes.length = 0; actions.length = 0; setDirty(false); msg('') },
     get dirty () { return dirty }
   }
 }
