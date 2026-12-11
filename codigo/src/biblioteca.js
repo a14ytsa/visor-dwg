@@ -56,6 +56,17 @@ export async function savePlan (file, bytes) {
   })
 }
 
+// Guarda con un id propio (por ejemplo, la copia editada de un plano).
+export async function savePlanAs (id, name, bytes) {
+  const now = Date.now()
+  return tx('readwrite', async store => {
+    const prev = await req2p(store.get(id))
+    store.put({ id, name, size: bytes.byteLength, addedAt: prev ? prev.addedAt : now, openedAt: now,
+      thumb: prev ? prev.thumb : null, data: new Blob([bytes]) })
+    return id
+  })
+}
+
 export async function setThumb (id, thumb) {
   return tx('readwrite', async store => {
     const rec = await req2p(store.get(id))

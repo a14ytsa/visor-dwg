@@ -9,7 +9,8 @@ import {
 } from '@mlightcad/cad-simple-viewer'
 import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode } from '@mlightcad/data-model'
 import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
-import { savePlan, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
+import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
+import { initDibujo } from './dibujo.js'
 
 {
   const $ = id => document.getElementById(id)
@@ -73,9 +74,12 @@ import { savePlan, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersi
       const m = getManager()
       welcome.hidden = true
       $('setBtn').hidden = true
+      $('drawBtn').hidden = true
+      $('drawBar').hidden = true
+      $('drawBtn').classList.remove('on')
       $('fname').textContent = name
       $('openTop').hidden = false
-      const ok = await m.openDocument(name, bytes, { mode: AcEdOpenMode.Review })
+      const ok = await m.openDocument(name, bytes, { mode: AcEdOpenMode.Write })
       if (!ok) throw new Error('open failed')
       onOpened(m, name)
       return true
@@ -208,6 +212,8 @@ import { savePlan, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersi
     $('unitSel').value = store.get('visor.unidad.' + name) ?? ''
     applyUnits()
     $('setBtn').hidden = false
+    $('drawBtn').hidden = false
+    dibujo.reset()
   }
   $('unitSel').addEventListener('change', applyUnits)
 
@@ -250,6 +256,12 @@ import { savePlan, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersi
   addEventListener('drop', e => {
     e.preventDefault(); welcome.classList.remove('drag')
     openFile(e.dataTransfer.files[0])
+  })
+
+  const dibujo = initDibujo({
+    $, getManager: () => manager, getCurrent: () => current,
+    savePlanAs, scheduleThumb, renderLibrary,
+    onSaved: name => { if (current) current.name = name; $('fname').textContent = name }
   })
 
   renderLibrary()

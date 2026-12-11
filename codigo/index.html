@@ -34,12 +34,37 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #viewer{position:absolute;inset:0}
 </style>
 <header class="top">
-  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M14 14l4 4M14 18l4-4" stroke-linecap="round"/></svg>Visor DWG</div>
+  <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M14 14l4 4M14 18l4-4" stroke-linecap="round"/></svg><span class="t">Visor DWG</span></div>
   <div class="name" id="fname"></div>
+  <button class="btn ghost" id="drawBtn" hidden aria-pressed="false" aria-controls="drawBar">Dibujar</button>
   <button class="btn ghost" id="setBtn" hidden aria-haspopup="dialog" aria-controls="panel">Unidades y snaps</button>
   <button class="btn ghost" id="openTop" hidden>Mis planos</button>
 </header>
 
+
+<style>
+#drawBtn.on{background:var(--acc);color:#1a1400;border-color:var(--acc)}
+.drawbar{position:fixed;top:52px;left:0;right:0;z-index:940;display:flex;gap:6px;align-items:stretch;overflow-x:auto;padding:6px max(8px,env(safe-area-inset-left));background:#1c2229f2;border-bottom:1px solid var(--edge);scrollbar-width:thin;flex-wrap:nowrap}
+.drawbar[hidden]{display:none}
+.drawbar .grp{display:flex;gap:2px;padding-right:6px;border-right:1px solid var(--edge);flex:none}
+.drawbar .grp:last-of-type{border-right:0}
+.tool{appearance:none;border:0;background:transparent;color:var(--ink);border-radius:8px;min-width:52px;min-height:48px;padding:4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:500 11px/1.1 Inter,system-ui,sans-serif;cursor:pointer;flex:none}
+.tool svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tool:hover{background:#2a323b}
+.tool.on{background:var(--acc);color:#1a1400}
+.tool:focus-visible{outline:2px solid var(--line);outline-offset:1px}
+.tool.save.dirty{color:var(--acc)}
+.tool.save.dirty::after{content:'';position:absolute;width:7px;height:7px;border-radius:50%;background:var(--acc);margin:-30px 0 0 26px}
+.tool.save{position:relative}
+.colors{align-items:center}
+.sw{appearance:none;width:26px;height:26px;border-radius:50%;border:2px solid #0006;background:var(--c);margin:0 3px;cursor:pointer;flex:none}
+.sw.on{outline:2px solid var(--ink);outline-offset:2px}
+.drawbar .msg{flex:none;align-self:center;font-size:13px;color:var(--mute);padding:0 8px;white-space:nowrap}
+.linkbtn{appearance:none;border:0;background:none;color:var(--line);font:600 13px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:6px 0}
+.ink{position:absolute;inset:0;width:100%;height:100%;z-index:50;touch-action:none;cursor:crosshair}
+@media(max-width:600px){.logo span.t{display:none}#setBtn,#drawBtn,#openTop{padding:0 10px;font-size:14px}}
+</style>
+<nav class="drawbar" id="drawBar" hidden aria-label="Herramientas de dibujo"></nav>
 <style>
 .welcome{position:absolute;inset:0;overflow:auto;padding:24px max(16px,4vw) 40px;z-index:900;background:radial-gradient(120% 90% at 50% 20%,#1a2027 0%,var(--bg) 70%);display:flex;flex-direction:column;align-items:center}
 .welcome>.card{margin-block:auto}

@@ -40,6 +40,15 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
 - Zoom con la rueda del ratón o pellizcando; mover arrastrando con un dedo.
 - La barra de herramientas trae capas (Layers), medir (Measure), buscar texto (Find), vistas de presentación (Layout) y notas (Review).
   Esa barra viene en inglés porque es parte de la librería.
+- **Dibujar** (botón arriba, aparece al abrir un plano): barra de herramientas al estilo AutoCAD.
+  - *Lápiz*: dibujo a mano alzada con el dedo o el mouse; cada trazo queda como polilínea en el plano.
+    Colores: rojo, amarillo, cian y blanco. Mientras el lápiz está activo no se mueve el plano: toca
+    otra herramienta o "Lápiz" otra vez para volver a navegar.
+  - *Línea, Polilínea, Rectángulo, Círculo, Arco, Texto, Cota, Nube*: los comandos de AutoCAD (con snaps).
+  - *Mover, Copiar, Girar, Desfase, Recortar, Borrar*, *Deshacer / Rehacer* y *Cancelar*.
+  - *Guardar*: guarda el plano con lo dibujado en "Mis planos" como `<nombre>-editado.dxf` (el original
+    no se toca) y ofrece descargarlo o, en el celular, compartirlo / guardarlo en Archivos. Se guarda en
+    DXF, que AutoCAD abre directamente; guardar en DWG no está disponible.
 - **Unidades y snaps** (botón arriba a la derecha, aparece al abrir un plano):
   - *¿En qué unidad está dibujado el plano?*: si el archivo dice una unidad equivocada (por ejemplo,
     dice milímetros pero está dibujado en metros), elige la correcta y las medidas saldrán bien.
