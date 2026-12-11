@@ -23,7 +23,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 </head>
 <body>
 <style>
-.top{position:fixed;inset:0 0 auto 0;height:52px;display:flex;align-items:center;gap:10px;padding:0 max(12px,env(safe-area-inset-left));background:var(--bar);border-bottom:1px solid var(--edge);z-index:30}
+.top{position:fixed;inset:0 0 auto 0;height:52px;display:flex;align-items:center;gap:10px;padding:0 max(12px,env(safe-area-inset-left));background:var(--bar);border-bottom:1px solid var(--edge);z-index:950}
 .logo{display:flex;align-items:center;gap:8px;font:800 17px/1 Archivo,Inter,sans-serif;letter-spacing:.01em;white-space:nowrap}
 .logo svg{width:24px;height:24px}
 .name{flex:1;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -37,18 +37,41 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M14 14l4 4M14 18l4-4" stroke-linecap="round"/></svg>Visor DWG</div>
   <div class="name" id="fname"></div>
   <button class="btn ghost" id="setBtn" hidden aria-haspopup="dialog" aria-controls="panel">Unidades y snaps</button>
-  <button class="btn ghost" id="openTop" hidden>Abrir otro</button>
+  <button class="btn ghost" id="openTop" hidden>Mis planos</button>
 </header>
 
 <style>
-.welcome{position:absolute;inset:0;display:grid;place-items:center;padding:24px;z-index:20;background:radial-gradient(120% 90% at 50% 40%,#1a2027 0%,var(--bg) 70%)}
+.welcome{position:absolute;inset:0;overflow:auto;padding:24px max(16px,4vw) 40px;z-index:900;background:radial-gradient(120% 90% at 50% 20%,#1a2027 0%,var(--bg) 70%);display:flex;flex-direction:column;align-items:center}
+.welcome>.card{margin-block:auto}
+.welcome.has-lib>.card{margin-block:8px 0}
 .welcome.drag{outline:3px dashed var(--acc);outline-offset:-14px}
 .card{width:min(520px,100%);text-align:center}
 .card svg.plano{width:min(300px,70vw);height:auto;display:block;margin:0 auto 18px}
 .card h1{font:800 clamp(28px,6vw,40px)/1.05 Archivo,Inter,sans-serif;margin:0 0 10px;text-wrap:balance}
 .card p{color:var(--mute);margin:0 auto 22px;max-width:40ch}
-.card .btn{min-height:52px;font-size:17px;padding:0 28px}
+.card .btn{min-height:52px;font-size:17px;padding:0 28px;margin:4px}
 .hint{font-size:13px;color:var(--mute);margin-top:14px}
+.welcome.has-lib .card svg.plano,.welcome.has-lib .card p.lead{display:none}
+.welcome.has-lib .card h1{font-size:clamp(24px,5vw,32px)}
+.lib{width:min(1180px,100%);margin-top:30px}
+.lib[hidden]{display:none}
+.lib-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);padding-bottom:10px;margin-bottom:16px}
+.lib-head h2{font:700 20px/1.2 Archivo,Inter,sans-serif;margin:0}
+.lib-head span{font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:16px}
+.plan{position:relative;background:var(--bar);border:1px solid var(--edge);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.plan button.open{all:unset;cursor:pointer;display:block}
+.plan button.open:focus-visible{outline:3px solid var(--line);outline-offset:-3px}
+.thumb{aspect-ratio:4/3;background:#0c0f12;display:grid;place-items:center;border-bottom:1px solid var(--edge)}
+.thumb img{width:100%;height:100%;object-fit:contain;display:block}
+.thumb svg{width:56px;height:56px;opacity:.5}
+.meta{padding:10px 12px 12px}
+.meta b{display:block;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.del{position:absolute;top:8px;right:8px;appearance:none;border:0;border-radius:8px;min-height:36px;min-width:36px;padding:0 10px;background:#14181dcc;color:var(--ink);font:600 13px Inter,sans-serif;cursor:pointer;backdrop-filter:blur(4px)}
+.del.confirm{background:#c8382b;color:#fff}
+.lib-note{font-size:13px;color:var(--mute);margin-top:18px;max-width:70ch}
+
 .err{margin-top:16px;color:#ffb4a8;font-size:15px}
 </style>
 <main id="stage">
@@ -64,16 +87,22 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
         <path d="M60 180H240M60 176V184M240 176V184" stroke="#ffc531"/>
       </svg>
       <h1>Abre tus planos de AutoCAD</h1>
-      <p>DWG o DXF, en el computador o en el celular. El archivo se lee aquí mismo, en tu navegador: no se sube a ningún servidor.</p>
+      <p class="lead">DWG o DXF, en el computador o en el celular. El archivo se lee aquí mismo, en tu navegador: no se sube a ningún servidor.</p>
       <button class="btn" id="openBtn">Abrir plano</button>
+      <button class="btn ghost" id="backBtn" hidden>Volver al plano</button>
       <div class="hint">o arrástralo a esta ventana</div>
       <div class="err" id="err" role="alert"></div>
+    </div>
+    <div class="lib" id="lib" hidden>
+      <div class="lib-head"><h2>Tus planos</h2><span id="libCount"></span></div>
+      <div class="grid" id="grid"></div>
+      <p class="lib-note" id="libNote">Los planos se guardan solo en este dispositivo, dentro del navegador. No se suben a internet ni aparecen en tus otros equipos. En iPhone, agrega el visor a la pantalla de inicio (Compartir → Agregar a inicio): así Safari no borra los planos guardados si pasas varias semanas sin abrirlo.</p>
     </div>
   </section>
 </main>
 
 <style>
-.panel{position:fixed;top:60px;right:max(12px,env(safe-area-inset-right));width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 76px);overflow:auto;background:var(--bar);border:1px solid var(--edge);border-radius:12px;padding:18px;z-index:40;box-shadow:0 12px 40px #0008}
+.panel{position:fixed;top:60px;right:max(12px,env(safe-area-inset-right));width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 76px);overflow:auto;background:var(--bar);border:1px solid var(--edge);border-radius:12px;padding:18px;z-index:960;box-shadow:0 12px 40px #0008}
 .panel h2{font:700 17px/1.2 Archivo,Inter,sans-serif;margin:0 0 4px}
 .panel h3{font:600 14px Inter,sans-serif;margin:18px 0 8px;color:var(--mute)}
 .panel select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:0 10px}

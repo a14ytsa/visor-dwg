@@ -32,6 +32,11 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
 ## Uso
 
 - **Abrir plano**: elige un .dwg o .dxf, o arrástralo a la ventana.
+- **Mis planos**: cada plano que abres queda guardado en ese dispositivo (IndexedDB del navegador) con una
+  miniatura. Al entrar ves la lista y lo abres con un toque, sin volver a cargarlo. *Borrar* lo quita (pide
+  confirmación con un segundo toque). Los planos no se suben a internet ni se comparten entre equipos.
+  En iPhone conviene agregar el visor a la pantalla de inicio: Safari puede borrar los datos de sitios que no
+  visitas en varias semanas, y las apps de pantalla de inicio quedan exentas.
 - Zoom con la rueda del ratón o pellizcando; mover arrastrando con un dedo.
 - La barra de herramientas trae capas (Layers), medir (Measure), buscar texto (Find), vistas de presentación (Layout) y notas (Review).
   Esa barra viene en inglés porque es parte de la librería.

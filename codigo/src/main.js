@@ -2,12 +2,14 @@ import { trackCommands, debugState } from './snap-perpendicular.js'
 import {
   AcApDocManager,
   AcApSettingManager,
+  AcApRasterImageConvertor,
   AcEdOpenMode,
   LIBREDWG_PARSER_WORKER_FILE,
   MTEXT_RENDERER_WORKER_FILE
 } from '@mlightcad/cad-simple-viewer'
 import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode } from '@mlightcad/data-model'
 import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
+import { savePlan, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
 
 {
   const $ = id => document.getElementById(id)
@@ -16,6 +18,7 @@ import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
   const dwgWorker = new URL('workers/' + LIBREDWG_PARSER_WORKER_FILE, base).href
   const mtextWorker = new URL('workers/' + MTEXT_RENDERER_WORKER_FILE, base).href
 
+  const panel = $('panel')
   let manager = null
   function getManager () {
     if (manager) return manager
@@ -35,6 +38,7 @@ import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
     return manager
   }
 
+  // Abre un archivo elegido o arrastrado: lo muestra y lo guarda en la biblioteca.
   async function openFile (file) {
     if (!file) return
     const ext = file.name.split('.').pop().toLowerCase()
@@ -43,23 +47,130 @@ import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
       err.textContent = 'Ese archivo no es un plano DWG ni DXF.'
       return
     }
+    const bytes = await file.arrayBuffer()
+    const id = planId(file)
+    // Guardar una copia antes de abrir (el visor puede quedarse con el buffer).
+    const saved = savePlan(file, bytes.slice(0)).catch(e => { console.warn('No se pudo guardar el plano', e); return null })
+    if (await openBytes(file.name, bytes)) {
+      if (await saved) { askPersistence(); scheduleThumb(id) }
+    }
+  }
+
+  // Abre un plano ya guardado en la biblioteca.
+  async function openSaved (id) {
+    err.textContent = ''
+    const rec = await getPlan(id).catch(() => null)
+    if (!rec) { err.textContent = 'Ese plano ya no está guardado en este dispositivo.'; renderLibrary(); return }
+    const bytes = await rec.data.arrayBuffer()
+    if (await openBytes(rec.name, bytes)) {
+      touchPlan(id)
+      if (!rec.thumb) scheduleThumb(id)
+    }
+  }
+
+  async function openBytes (name, bytes) {
     try {
       const m = getManager()
       welcome.hidden = true
-      $('fname').textContent = file.name
+      $('setBtn').hidden = true
+      $('fname').textContent = name
       $('openTop').hidden = false
-      const buf = await file.arrayBuffer()
-      const ok = await m.openDocument(file.name, buf, { mode: AcEdOpenMode.Review })
+      const ok = await m.openDocument(name, bytes, { mode: AcEdOpenMode.Review })
       if (!ok) throw new Error('open failed')
-      onOpened(m, file.name)
+      onOpened(m, name)
+      return true
     } catch (e) {
       console.error(e)
-      welcome.hidden = false
+      showLibrary()
       $('openTop').hidden = true
       $('fname').textContent = ''
       err.textContent = 'No se pudo abrir el plano. Puede estar dañado o en una versión no compatible.'
+      return false
     }
   }
+
+  // Miniatura: captura del plano completo, sobre el fondo oscuro del visor.
+  function scheduleThumb (id) {
+    setTimeout(async () => {
+      try {
+        const png = await new AcApRasterImageConvertor('png').captureToDataUrl(undefined, 640)
+        if (!png) return
+        const img = new Image()
+        await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = png })
+        // Recorta al dibujo: la captura trae bandas vacías según la forma de la pantalla.
+        const src = document.createElement('canvas'); src.width = img.width; src.height = img.height
+        const sg = src.getContext('2d', { willReadFrequently: true }); sg.drawImage(img, 0, 0)
+        const px = sg.getImageData(0, 0, img.width, img.height).data
+        let x0 = img.width, y0 = img.height, x1 = -1, y1 = -1
+        for (let y = 0; y < img.height; y += 2) {
+          for (let x = 0; x < img.width; x += 2) {
+            const i = (y * img.width + x) * 4
+            if (px[i + 3] > 0 && px[i] + px[i + 1] + px[i + 2] > 60) {
+              if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y
+            }
+          }
+        }
+        if (x1 < 0) { x0 = 0; y0 = 0; x1 = img.width - 1; y1 = img.height - 1 }
+        const cw = x1 - x0 + 1, ch = y1 - y0 + 1
+        const W = 480, H = 360
+        const c = document.createElement('canvas'); c.width = W; c.height = H
+        const g = c.getContext('2d')
+        g.fillStyle = '#0c0f12'; g.fillRect(0, 0, W, H)
+        const k = Math.min((W - 24) / cw, (H - 24) / ch)
+        const w = cw * k, h = ch * k
+        g.drawImage(src, x0, y0, cw, ch, (W - w) / 2, (H - h) / 2, w, h)
+        await setThumb(id, c.toDataURL('image/jpeg', 0.82))
+      } catch (e) { console.warn('Sin miniatura', e) }
+    }, 1500)
+  }
+
+  // ---------- Biblioteca ----------
+  const esc = v => String(v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+  const fmtSize = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB'
+  const fmtDate = t => new Date(t).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', year: 'numeric' })
+  const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18"/></svg>'
+
+  async function renderLibrary () {
+    let plans = []
+    try { plans = await listPlans() } catch (e) { console.warn(e) }
+    const lib = $('lib')
+    lib.hidden = plans.length === 0
+    welcome.classList.toggle('has-lib', plans.length > 0)
+    $('libCount').textContent = plans.length === 1 ? '1 plano' : plans.length + ' planos'
+    $('grid').innerHTML = plans.map(p => `
+      <article class="plan">
+        <button class="open" data-id="${esc(p.id)}" aria-label="Abrir ${esc(p.name)}">
+          <div class="thumb">${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : ICON}</div>
+          <div class="meta"><b>${esc(p.name)}</b><small>${fmtSize(p.size)} · abierto el ${fmtDate(p.openedAt)}</small></div>
+        </button>
+        <button class="del" data-del="${esc(p.id)}" aria-label="Borrar ${esc(p.name)} de este dispositivo">Borrar</button>
+      </article>`).join('')
+  }
+
+  $('grid').addEventListener('click', async e => {
+    const del = e.target.closest('[data-del]')
+    if (del) {
+      if (!del.classList.contains('confirm')) {
+        del.classList.add('confirm'); del.textContent = '¿Borrar?'
+        setTimeout(() => { if (del.isConnected) { del.classList.remove('confirm'); del.textContent = 'Borrar' } }, 4000)
+        return
+      }
+      await deletePlan(del.dataset.del).catch(() => {})
+      renderLibrary()
+      return
+    }
+    const open = e.target.closest('[data-id]')
+    if (open) openSaved(open.dataset.id)
+  })
+
+  function showLibrary () {
+    panel.hidden = true
+    welcome.hidden = false
+    $('backBtn').hidden = !current
+    if (current) $('backBtn').textContent = 'Volver a ' + current.name
+    renderLibrary()
+  }
+  $('backBtn').addEventListener('click', () => { welcome.hidden = true })
 
   // ---------- Unidades del plano ----------
   const UNIT_NAME = { 0: 'sin unidad', 1: 'pulgadas', 2: 'pies', 4: 'milímetros', 5: 'centímetros', 6: 'metros' }
@@ -126,13 +237,12 @@ import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
     renderSnaps()
   })
 
-  const panel = $('panel')
   $('setBtn').addEventListener('click', () => { renderSnaps(); panel.hidden = !panel.hidden })
   $('closePanel').addEventListener('click', () => { panel.hidden = true })
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.hidden = true })
 
   $('openBtn').addEventListener('click', () => fileInput.click())
-  $('openTop').addEventListener('click', () => fileInput.click())
+  $('openTop').addEventListener('click', showLibrary)
   fileInput.addEventListener('change', () => { openFile(fileInput.files[0]); fileInput.value = '' })
 
   addEventListener('dragover', e => { e.preventDefault(); welcome.classList.add('drag') })
@@ -141,6 +251,8 @@ import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
     e.preventDefault(); welcome.classList.remove('drag')
     openFile(e.dataTransfer.files[0])
   })
+
+  renderLibrary()
 }
 
 // En tu propio hosting (https) esto permite instalarla y usarla sin conexión.
