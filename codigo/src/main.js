@@ -11,6 +11,10 @@ import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnap
 import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
 import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
 import { initDibujo } from './dibujo.js'
+import { dwgADxf } from './acadrust.js'
+
+// Motor de lectura de DWG: 'rust' (acadrust, por defecto) o 'libredwg'.
+const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust' } catch { return 'rust' } }
 
 {
   const $ = id => document.getElementById(id)
@@ -79,8 +83,23 @@ import { initDibujo } from './dibujo.js'
       $('drawBtn').classList.remove('on')
       $('fname').textContent = name
       $('openTop').hidden = false
-      const ok = await m.openDocument(name, bytes, { mode: AcEdOpenMode.Write })
+      const t0 = performance.now()
+      let ok = false, motorUsado = 'LibreDWG', msLectura = 0
+      // DWG: primero el motor en Rust (acadrust); si no puede, el de siempre (LibreDWG).
+      if (/\.dwg$/i.test(name) && motor() === 'rust') {
+        try {
+          $('fname').textContent = name + ' · leyendo…'
+          const r = await dwgADxf(bytes.slice(0))
+          msLectura = r.ms
+          $('fname').textContent = name
+          ok = await m.openDocument(name.replace(/\.dwg$/i, '.dxf'), r.dxf, { mode: AcEdOpenMode.Write })
+          if (ok) motorUsado = 'Rust'
+        } catch (e) { console.warn('acadrust no pudo leer el plano; uso LibreDWG', e) }
+        $('fname').textContent = name
+      }
+      if (!ok) ok = await m.openDocument(name, bytes, { mode: AcEdOpenMode.Write })
       if (!ok) throw new Error('open failed')
+      window.visor.carga = { motor: motorUsado, msLectura, msTotal: Math.round(performance.now() - t0) }
       onOpened(m, name)
       return true
     } catch (e) {
@@ -216,6 +235,10 @@ import { initDibujo } from './dibujo.js'
     dibujo.reset()
   }
   $('unitSel').addEventListener('change', applyUnits)
+
+  // ---------- Lector de DWG ----------
+  $('motorSel').value = motor()
+  $('motorSel').addEventListener('change', () => { try { localStorage.setItem('visor.motor', $('motorSel').value) } catch {} })
 
   // ---------- Snaps ----------
   const SNAPS = [

@@ -3,6 +3,10 @@
 Visor de planos DWG y DXF que funciona en el navegador, en el computador o en el celular.
 El plano se lee en el propio navegador: no se sube a ningún servidor.
 
+Los DWG se leen con **acadrust** (librería en Rust compilada a WebAssembly), que abre el plano más rápido y
+respeta mejor los colores de AutoCAD. Si un archivo no lo puede leer, el visor usa automáticamente el lector
+clásico (LibreDWG).
+
 ## Contenido del repositorio
 
 - La raíz es la app ya compilada que sirve GitHub Pages (`index.html`, `assets/`, `workers/`, `fonts/`).
@@ -61,6 +65,8 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
     línea o polilínea; el segundo punto cae en el pie de la perpendicular desde el primero. También en
     círculos (punto del círculo en la dirección del centro). Su marca en pantalla es una T. Los tramos en arco de las polilíneas no se
     consideran. Viene activado de entrada.
+  - *Lector de archivos DWG*: *Rápido (Rust)*, el recomendado, o *Clásico (LibreDWG)*. Si el rápido falla con
+    un plano, se usa el clásico solo. El cambio aplica al abrir el siguiente plano.
 
 ## Modificarla
 
@@ -72,13 +78,23 @@ npx vite build      # genera la carpeta dist/ (lo que va en la raíz)
 npx vite            # servidor de desarrollo
 ```
 
+El lector en Rust está en `codigo/rust/` (crate `dwgwasm`, usa `acadrust` 0.6.9). Para recompilarlo hace falta
+Rust con el destino `wasm32-unknown-unknown` y `wasm-bindgen-cli` 0.2.100:
+
+```
+cd codigo/rust
+cargo build --release --target wasm32-unknown-unknown
+wasm-bindgen --target web --out-dir ../src/rust target/wasm32-unknown-unknown/release/dwgwasm.wasm
+```
+
 Las fuentes de AutoCAD (`public/fonts/`) son un subconjunto de 84 fuentes occidentales (unos 2,6 MB). Las fuentes
 chinas y japonesas grandes se dejaron fuera; los textos que las usen se verán con una fuente sustituta.
 
 ## Licencias
 
 - Visor: `@mlightcad/cad-simple-viewer` (MIT).
-- Lectura de DWG: `@mlightcad/libredwg-converter` / LibreDWG (**GPL-3.0**). Si distribuyes la app a terceros,
+- Lectura de DWG (rápida): `acadrust` (MPL-2.0), https://github.com/hakanaktt/acadrust
+- Lectura de DWG (respaldo): `@mlightcad/libredwg-converter` / LibreDWG (**GPL-3.0**). Si distribuyes la app a terceros,
   la GPL te obliga a ofrecer también su código fuente (la carpeta `codigo/` sirve para eso). Para uso propio o
   interno no hay obligación.
 - Fuentes: repositorio `mlightcad/cad-data`.

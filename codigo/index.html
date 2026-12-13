@@ -164,6 +164,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   <h3>Snaps al medir</h3>
   <div class="snaps" id="snaps"></div>
   <p class="note">Perpendicular: marca el primer punto y acerca el dedo a una línea; el segundo punto cae en el pie de la perpendicular, como en AutoCAD. Si "Cercano" está activo, el perpendicular tiene prioridad.</p>
+  <h3>Lector de archivos DWG</h3>
+  <select id="motorSel">
+    <option value="rust">Rápido (Rust) · recomendado</option>
+    <option value="libredwg">Clásico (LibreDWG)</option>
+  </select>
+  <p class="note" id="motorNote">Si un plano no abre bien con el lector rápido, el visor usa el clásico automáticamente. El cambio se aplica al abrir el siguiente plano.</p>
   <div class="row"><button class="btn" id="closePanel">Listo</button></div>
 </section>
 <input type="file" id="file" accept=".dwg,.dxf" hidden>
