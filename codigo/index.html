@@ -75,6 +75,14 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 </style>
 <nav class="drawbar" id="drawBar" hidden aria-label="Herramientas de dibujo"></nav>
 <style>
+.ml-ccl-overlay{display:none!important}
+.carga{position:fixed;inset:52px 0 0 0;z-index:945;display:grid;place-items:center;background:rgba(20,24,29,.72);backdrop-filter:blur(2px)}
+.carga .box{width:min(320px,82vw);padding:22px 22px 18px;border-radius:14px;background:var(--bar);border:1px solid var(--edge);box-shadow:0 10px 40px rgba(0,0,0,.45);text-align:center}
+.carga .pct{font:700 40px/1 Inter,system-ui,sans-serif;color:var(--acc);font-variant-numeric:tabular-nums}
+.carga .bar{height:8px;margin:14px 0 10px;border-radius:99px;background:#2b333c;overflow:hidden}
+.carga .bar>i{display:block;height:100%;width:0;border-radius:99px;background:var(--acc);transition:width .25s ease}
+.carga .etapa{font:500 14px Inter,system-ui,sans-serif;color:var(--mute)}
+.carga .nom{font:600 13px Inter,system-ui,sans-serif;color:var(--ink);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .welcome{position:absolute;inset:0;overflow:auto;padding:24px max(16px,4vw) 40px;z-index:900;background:radial-gradient(120% 90% at 50% 20%,#1a2027 0%,var(--bg) 70%);display:flex;flex-direction:column;align-items:center}
 .welcome>.card{margin-block:auto}
 .welcome.has-lib>.card{margin-block:8px 0}
@@ -179,6 +187,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   <p class="note" id="motorNote">Si un plano no abre bien con el lector rápido, el visor usa el clásico automáticamente. El cambio se aplica al abrir el siguiente plano.</p>
   <div class="row"><button class="btn" id="closePanel">Listo</button></div>
 </section>
+<div class="carga" id="carga" hidden><div class="box">
+  <div class="pct" id="cargaPct">0 %</div>
+  <div class="bar"><i id="cargaBar"></i></div>
+  <div class="etapa" id="cargaEtapa">Leyendo el archivo…</div>
+  <div class="nom" id="cargaNom"></div>
+</div></div>
 <input type="file" id="file" accept=".dwg,.dxf" hidden>
 <script type="module" src="/src/main.js"></script>
 </body>

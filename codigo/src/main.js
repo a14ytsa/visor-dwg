@@ -73,9 +73,55 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     }
   }
 
+  // ---------- Porcentaje de carga ----------
+  // Tres tramos: leer el DWG con Rust (sin avance propio: se estima por tamaño), procesar el plano
+  // (avance real que entrega la librería) y dibujarlo (hasta que la escena queda lista).
+  const carga = {
+    pct: 0, timer: null, tramo: null,
+    mostrar (nombre) {
+      this.id = (this.id || 0) + 1; this.pct = 0; this.poner(0, 'Leyendo el archivo…')
+      $('cargaNom').textContent = nombre; $('carga').hidden = false
+    },
+    poner (p, etapa) {
+      p = Math.max(this.pct, Math.min(100, p)); this.pct = p   // nunca retrocede
+      $('cargaPct').textContent = Math.floor(p) + ' %'
+      $('cargaBar').style.width = p + '%'
+      if (etapa) $('cargaEtapa').textContent = etapa
+    },
+    // Avance estimado mientras no hay datos reales: se acerca a "hasta" sin llegar.
+    estimar (desde, hasta, ms, etapa) {
+      this.parar(); const t0 = performance.now(); this.poner(desde, etapa)
+      this.timer = setInterval(() => {
+        const k = 1 - Math.exp(-(performance.now() - t0) / ms * 2.2)
+        this.poner(desde + (hasta - desde) * k * 0.97)
+      }, 120)
+    },
+    parar () { clearInterval(this.timer); this.timer = null },
+    ocultar () { this.parar(); this.tramo = null; $('carga').hidden = true }
+  }
+  let cargaDesde = 0, cargaHasta = 85
+  function enganchar (m) {
+    if (m.__cargaOk) return
+    m.__cargaOk = true
+    m.events.documentToBeOpened.addEventListener(({ doc }) => {
+      doc?.database?.events?.openProgress?.addEventListener(d => {
+        if ($('carga').hidden) return
+        carga.parar()
+        carga.poner(cargaDesde + (cargaHasta - cargaDesde) * (d.percentage || 0) / 100, 'Procesando capas y elementos…')
+        if (d.percentage >= 100) carga.estimar(cargaHasta, 99.5, 4000, 'Dibujando el plano…')
+      })
+    })
+    m.events.initialSceneReady.addEventListener(() => {
+      if ($('carga').hidden) return
+      carga.parar(); carga.poner(100, 'Listo'); setTimeout(() => carga.ocultar(), 350)
+    })
+  }
+
   async function openBytes (name, bytes) {
     try {
       const m = getManager()
+      enganchar(m)
+      carga.mostrar(name)
       welcome.hidden = true
       $('setBtn').hidden = true
       $('drawBtn').hidden = true
@@ -88,8 +134,10 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
       // DWG: primero el motor en Rust (acadrust); si no puede, el de siempre (LibreDWG).
       if (/\.dwg$/i.test(name) && motor() === 'rust') {
         try {
-          $('fname').textContent = name + ' · leyendo…'
+          cargaDesde = 35; cargaHasta = 85
+          carga.estimar(0, 35, Math.max(900, bytes.byteLength / 1e6 * 450), 'Leyendo el archivo…')
           const r = await dwgADxf(bytes.slice(0))
+          carga.parar(); carga.poner(35, 'Procesando capas y elementos…')
           msLectura = r.ms
           $('fname').textContent = name
           ok = await m.openDocument(name.replace(/\.dwg$/i, '.dxf'), r.dxf, { mode: AcEdOpenMode.Write })
@@ -97,13 +145,21 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
         } catch (e) { console.warn('acadrust no pudo leer el plano; uso LibreDWG', e) }
         $('fname').textContent = name
       }
-      if (!ok) ok = await m.openDocument(name, bytes, { mode: AcEdOpenMode.Write })
+      if (!ok) {
+        cargaDesde = carga.pct; cargaHasta = Math.max(carga.pct, 85)
+        carga.estimar(carga.pct, carga.pct + 10, 3000, 'Leyendo el archivo…')
+        ok = await m.openDocument(name, bytes, { mode: AcEdOpenMode.Write })
+      }
       if (!ok) throw new Error('open failed')
       window.visor.carga = { motor: motorUsado, msLectura, msTotal: Math.round(performance.now() - t0) }
+      if (!$('carga').hidden && carga.pct < cargaHasta) carga.estimar(Math.max(carga.pct, cargaHasta), 99.5, 4000, 'Dibujando el plano…')
+      const idCarga = carga.id
+      setTimeout(() => { if (carga.id === idCarga) carga.ocultar() }, 60000)   // seguro por si no llega el aviso
       onOpened(m, name)
       return true
     } catch (e) {
       console.error(e)
+      carga.ocultar()
       showLibrary()
       $('openTop').hidden = true
       $('fname').textContent = ''
