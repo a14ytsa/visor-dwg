@@ -65,6 +65,8 @@ Queda con su propio ícono, en pantalla completa, y después de la primera visit
     línea o polilínea; el segundo punto cae en el pie de la perpendicular desde el primero. También en
     círculos (punto del círculo en la dirección del centro). Su marca en pantalla es una T. Los tramos en arco de las polilíneas no se
     consideran. Viene activado de entrada.
+  - *Área de toque*: qué tan cerca de una línea basta tocar para seleccionarla o para que el snap la
+    encuentre (*Normal*, *Grande* o *Muy grande*). En celular viene en *Grande*.
   - *Lector de archivos DWG*: *Rápido (Rust)*, el recomendado, o *Clásico (LibreDWG)*. Si el rápido falla con
     un plano, se usa el clásico solo. El cambio aplica al abrir el siguiente plano.
 

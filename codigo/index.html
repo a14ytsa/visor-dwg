@@ -164,6 +164,13 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   <h3>Snaps al medir</h3>
   <div class="snaps" id="snaps"></div>
   <p class="note">Perpendicular: marca el primer punto y acerca el dedo a una línea; el segundo punto cae en el pie de la perpendicular, como en AutoCAD. Si "Cercano" está activo, el perpendicular tiene prioridad.</p>
+  <h3>Área de toque</h3>
+  <select id="toqueSel">
+    <option value="1">Normal</option>
+    <option value="2">Grande · recomendado en celular</option>
+    <option value="3">Muy grande</option>
+  </select>
+  <p class="note">Qué tan cerca de una línea basta tocar para seleccionarla o para que el snap la encuentre. Más grande = más fácil de atinar con el dedo.</p>
   <h3>Lector de archivos DWG</h3>
   <select id="motorSel">
     <option value="rust">Rápido (Rust) · recomendado</option>

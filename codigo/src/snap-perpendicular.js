@@ -94,8 +94,12 @@ AcEdOsnapResolver.prototype.collectOsnapPoints = function (cursor, last, hitPx, 
   }
   return pts
 }
+// Radio del "imán" de los snaps en píxeles (se ajusta desde el panel: área de toque).
+let radioSnapPx = null
+export function setRadioSnap (px) { radioSnapPx = px }
 AcEdOsnapResolver.prototype.resolve = function (options) {
-  const opts = !options.lastPoint && reference ? { ...options, lastPoint: reference } : options
+  let opts = !options.lastPoint && reference ? { ...options, lastPoint: reference } : options
+  if (radioSnapPx && opts.hitRadiusPx == null) opts = { ...opts, hitRadiusPx: radioSnapPx }
   const snap = origResolve.call(this, opts)
   if (snap && snap.__foot) { snap.x = snap.__foot.x; snap.y = snap.__foot.y }
   return snap

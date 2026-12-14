@@ -1,4 +1,4 @@
-import { trackCommands, debugState } from './snap-perpendicular.js'
+import { trackCommands, debugState, setRadioSnap } from './snap-perpendicular.js'
 import {
   AcApDocManager,
   AcApSettingManager,
@@ -7,7 +7,7 @@ import {
   LIBREDWG_PARSER_WORKER_FILE,
   MTEXT_RENDERER_WORKER_FILE
 } from '@mlightcad/cad-simple-viewer'
-import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode } from '@mlightcad/data-model'
+import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode, AcDbSysVarManager, AcDbSystemVariables } from '@mlightcad/data-model'
 import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
 import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
 import { initDibujo } from './dibujo.js'
@@ -233,8 +233,29 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     $('setBtn').hidden = false
     $('drawBtn').hidden = false
     dibujo.reset()
+    aplicarToque()
   }
   $('unitSel').addEventListener('change', applyUnits)
+
+  // ---------- Área de toque ----------
+  // Tamaño (en píxeles de pantalla) de la zona invisible alrededor del dedo o del ratón
+  // que cuenta como "tocar" un elemento: PICKBOX para seleccionar y radio del imán de los snaps.
+  const tactil = window.matchMedia('(pointer: coarse)').matches
+  const TOQUE = { // nivel: [pickbox ratón, pickbox dedo, snap ratón, snap dedo]
+    1: [8, 20, 20, 28], 2: [12, 32, 24, 40], 3: [18, 46, 32, 56]
+  }
+  const nivelToque = () => store.get('visor.toque') || (tactil ? '2' : '1')
+  function aplicarToque () {
+    const [pbR, pbD, snR, snD] = TOQUE[nivelToque()] || TOQUE[1]
+    setRadioSnap(tactil ? snD : snR)
+    try {
+      const db = manager?.curDocument?.database
+      if (db) AcDbSysVarManager.instance().setVar(AcDbSystemVariables.PICKBOX, tactil ? pbD : pbR, db)
+    } catch (e) { console.warn('PICKBOX', e) }
+  }
+  $('toqueSel').value = nivelToque()
+  $('toqueSel').addEventListener('change', () => { store.set('visor.toque', $('toqueSel').value); aplicarToque() })
+  aplicarToque()
 
   // ---------- Lector de DWG ----------
   $('motorSel').value = motor()
