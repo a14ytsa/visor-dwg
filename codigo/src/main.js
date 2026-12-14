@@ -12,7 +12,6 @@ import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
 import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
 import { initDibujo } from './dibujo.js'
 import { dwgADxf } from './acadrust.js'
-import { initMano } from './mano.js'
 
 // Motor de lectura de DWG: 'rust' (acadrust, por defecto) o 'libredwg'.
 const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust' } catch { return 'rust' } }
@@ -246,12 +245,11 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   function showLibrary () {
     panel.hidden = true
     welcome.hidden = false
-    mano.planVisible(false)
     $('backBtn').hidden = !current
     if (current) $('backBtn').textContent = 'Volver a ' + current.name
     renderLibrary()
   }
-  $('backBtn').addEventListener('click', () => { welcome.hidden = true; mano.planVisible(true) })
+  $('backBtn').addEventListener('click', () => { welcome.hidden = true })
 
   // ---------- Unidades del plano ----------
   const UNIT_NAME = { 0: 'sin unidad', 1: 'pulgadas', 2: 'pies', 4: 'milímetros', 5: 'centímetros', 6: 'metros' }
@@ -260,12 +258,6 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     set (k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} }
   }
   let current = null // { db, name, fileUnits }
-
-  // ---------- Pan con la mano ----------
-  const mano = initMano({ $, getManager: () => manager, store })
-  window.visorMano = mano.debug
-  $('manoInv').checked = store.get('visor.manoInvertir') === '1'
-  $('manoInv').addEventListener('change', () => store.set('visor.manoInvertir', $('manoInv').checked ? '1' : null))
 
   // Si el archivo dice mm/cm pero el dibujo es pequeño, casi seguro está en metros.
   function guessMeters (db, fileUnits) {
@@ -298,7 +290,6 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     $('drawBtn').hidden = false
     dibujo.reset()
     aplicarToque()
-    mano.planVisible(true)
   }
   $('unitSel').addEventListener('change', applyUnits)
 

@@ -100,13 +100,3 @@ chinas y japonesas grandes se dejaron fuera; los textos que las usen se verán c
   la GPL te obliga a ofrecer también su código fuente (la carpeta `codigo/` sirve para eso). Para uso propio o
   interno no hay obligación.
 - Fuentes: repositorio `mlightcad/cad-data`.
-
-## Mover el plano con la mano (cámara)
-
-Con el botón ✋ de la barra superior se activa la cámara frontal mientras haya un plano abierto.
-
-- **Mano abierta:** el plano se mueve al lado contrario de la mano (la mano va a la izquierda, el plano va a la
-  derecha; la mano sube, el plano baja).
-- **Mano cerrada o fuera de cámara:** pausa. Sirve para recoger la mano y volver a empezar.
-- En *Unidades y snaps* se puede invertir la dirección.
-- El reconocimiento corre en el propio celular (MediaPipe Hands, Apache-2.0); la imagen no se envía a ningún lado.

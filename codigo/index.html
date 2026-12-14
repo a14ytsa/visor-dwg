@@ -36,7 +36,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 <header class="top">
   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#5cc8ff" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M14 14l4 4M14 18l4-4" stroke-linecap="round"/></svg><span class="t">Visor DWG</span></div>
   <div class="name" id="fname"></div>
-  <button class="btn ghost" id="manoBtn" hidden aria-pressed="false" title="Mover el plano con la mano frente a la cámara">✋</button>
   <button class="btn ghost" id="drawBtn" hidden aria-pressed="false" aria-controls="drawBar">Dibujar</button>
   <button class="btn ghost" id="setBtn" hidden aria-haspopup="dialog" aria-controls="panel">Unidades y snaps</button>
   <button class="btn ghost" id="openTop" hidden>Mis planos</button>
@@ -44,14 +43,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 
 
 <style>
-#drawBtn.on,#manoBtn.on{background:var(--acc);color:#1a1400;border-color:var(--acc)}
-#manoBtn{font-size:18px;padding:0 12px}
-.manoCam{position:fixed;left:12px;bottom:96px;z-index:930;width:150px;border-radius:12px;overflow:hidden;background:#0b0e12;border:1px solid var(--edge);box-shadow:0 6px 24px rgba(0,0,0,.45)}
-.manoCam .vid{position:relative;aspect-ratio:4/3}
-.manoCam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block;opacity:.75}
-.manoCam canvas{position:absolute;inset:0;width:100%;height:100%}
-.manoEstado{font:600 11px Inter,system-ui,sans-serif;color:var(--mute);padding:4px 8px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.manoEstado.ok{color:var(--acc)}.manoEstado.error{color:#ff7b7b}
+#drawBtn.on{background:var(--acc);color:#1a1400;border-color:var(--acc)}
 .drawbar{position:fixed;top:52px;left:0;right:0;z-index:940;display:grid;grid-template-columns:minmax(0,1fr) auto;background:#1c2229f5;border-bottom:1px solid var(--edge)}
 .drawbar[hidden]{display:none}
 .drawbar .scroller{display:flex;gap:6px;overflow-x:auto;padding:6px 6px 6px max(8px,env(safe-area-inset-left));scrollbar-width:thin}
@@ -187,9 +179,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     <option value="3">Muy grande</option>
   </select>
   <p class="note">Qué tan cerca de una línea basta tocar para seleccionarla o para que el snap la encuentre. Más grande = más fácil de atinar con el dedo.</p>
-  <h3>Mover con la mano (cámara)</h3>
-  <div class="snaps"><label><input type="checkbox" id="manoInv">Invertir la dirección</label></div>
-  <p class="note">Con el botón ✋ de arriba se activa la cámara frontal. Mano abierta: el plano se mueve al lado contrario de la mano. Mano cerrada: pausa, para volver a empezar. La imagen no sale del celular.</p>
   <h3>Lector de archivos DWG</h3>
   <select id="motorSel">
     <option value="rust">Rápido (Rust) · recomendado</option>
@@ -204,7 +193,6 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   <div class="etapa" id="cargaEtapa">Leyendo el archivo…</div>
   <div class="nom" id="cargaNom"></div>
 </div></div>
-<div class="manoCam" id="manoCam" hidden><div class="vid"><video id="manoVideo" playsinline muted></video><canvas id="manoDibujo"></canvas></div><div class="manoEstado" id="manoEstado"></div></div>
 <input type="file" id="file" accept=".dwg,.dxf" hidden>
 <script type="module" src="/src/main.js"></script>
 </body>
