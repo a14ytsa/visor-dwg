@@ -81,6 +81,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #topSave.ok svg{display:none}#topSave.ok .chk{display:block}
 #topSave.dirty::after{content:'';position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:#ff3b30;border:2px solid var(--bar)}
 #topShare{margin-left:auto}
+/* En Mis planos no se dibuja ni se cambian unidades */
+body:has(#welcome:not([hidden])) :is(#drawBtn,#setBtn,#drawBar,#panel){display:none!important}
 #topShare.listo{animation:latir 1s ease-in-out infinite;border-color:var(--acc);color:var(--acc)}
 @keyframes latir{50%{transform:scale(1.12)}}
 @media(max-width:600px){body:has(#topSave:not([hidden])) .logo{display:none}.top{gap:6px}}
