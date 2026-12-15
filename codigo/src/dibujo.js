@@ -48,8 +48,6 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     </div>
     <div class="pinned">
       <button class="tool" data-act="undo" title="Deshacer">${icon('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}<span>Deshacer</span></button>
-      <button class="tool" data-act="share" id="drawShare" title="Compartir el plano">${icon('M12 3v12M7 8l5-5 5 5M5 13v7h14v-7')}<span>Compartir</span></button>
-      <button class="savebtn" data-act="save" title="Guardar los cambios">${icon('M5 4h11l3 3v13H5zM8 4v5h8V4M8 20v-6h8v6')}<span>Guardar</span></button>
     </div>
     <div class="penrow" id="penRow" hidden>
       <div class="widths" role="group" aria-label="Grosor del lápiz">${GROSORES.map(([n, w], i) =>
@@ -65,7 +63,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
   let guardado = null // último archivo guardado, listo para compartir
   const setDirty = v => {
     dirty = v
-    bar.querySelector('.savebtn').classList.toggle('dirty', v)
+    $('topSave').classList.toggle('dirty', v)
     if (v) guardado = null // con cambios nuevos, Compartir arma el archivo otra vez
   }
   addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = '' } })
@@ -350,9 +348,9 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
   // Tras guardar: queda en "Mis planos" y aparece el botón Compartir.
   function showSaved (name, bytes) {
     guardado = new File([bytes], name, { type: 'application/dxf' })
-    const etiqueta = bar.querySelector('.savebtn span')
-    etiqueta.textContent = '✓ Guardado'
-    setTimeout(() => { etiqueta.textContent = 'Guardar' }, 2000)
+    const b = $('topSave')
+    b.classList.add('ok')
+    setTimeout(() => b.classList.remove('ok'), 2000)
     renderLibrary()
   }
 
@@ -385,6 +383,10 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 4000)
   }
+
+  // Guardar y Compartir están en la barra de arriba, siempre visibles
+  $('topSave').addEventListener('click', guardar)
+  $('topShare').addEventListener('click', compartir)
 
   return {
     reset () { setPencil(false); strokes.length = 0; actions.length = 0; setDirty(false); guardado = null; msg('') },

@@ -132,6 +132,8 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
       welcome.hidden = true
       $('setBtn').hidden = true
       $('drawBtn').hidden = true
+      $('topSave').hidden = true
+      $('topShare').hidden = true
       $('drawBar').hidden = true
       $('drawBtn').classList.remove('on')
       $('fname').textContent = name
@@ -295,6 +297,8 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     applyUnits()
     $('setBtn').hidden = false
     $('drawBtn').hidden = false
+    $('topSave').hidden = false
+    $('topShare').hidden = false
     dibujo.reset()
     aplicarToque()
   }

@@ -39,6 +39,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
   <button class="btn ghost" id="drawBtn" hidden aria-pressed="false" aria-controls="drawBar">Dibujar</button>
   <button class="btn ghost" id="setBtn" hidden aria-haspopup="dialog" aria-controls="panel">Unidades y snaps</button>
   <button class="btn ghost" id="openTop" hidden>Mis planos</button>
+  <button class="btn ghost ico" id="topShare" hidden title="Compartir" aria-label="Compartir el plano"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"/></svg></button>
+  <button class="btn ico" id="topSave" hidden title="Guardar" aria-label="Guardar los cambios"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5zM8 4v5h8V4M8 20v-6h8v6"/></svg><i class="chk">✓</i></button>
 </header>
 
 
@@ -73,6 +75,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .linkbtn{appearance:none;border:0;background:none;color:var(--line);font:600 13px Inter,sans-serif;text-decoration:underline;cursor:pointer;padding:6px 0}
 .ink{position:absolute;inset:0;width:100%;height:100%;z-index:50;touch-action:none;cursor:crosshair}
 @media(max-width:600px){.logo span.t{display:none}#setBtn,#drawBtn,#openTop{padding:0 10px;font-size:14px}}
+.btn.ico{position:relative;padding:0;min-width:42px;display:inline-flex;align-items:center;justify-content:center}
+.btn.ico svg{width:22px;height:22px}
+#topSave .chk{display:none;font-style:normal;font-size:20px;font-weight:800}
+#topSave.ok svg{display:none}#topSave.ok .chk{display:block}
+#topSave.dirty::after{content:'';position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:#ff3b30;border:2px solid var(--bar)}
+#topShare{margin-left:auto}
+@media(max-width:600px){body:has(#topSave:not([hidden])) .logo{display:none}.top{gap:6px}}
+/* El ícono de ejes (X/Y) quedaba tapado por la barra de abajo */
+.ml-ucs-icon{transform:translateY(-58px)}
 </style>
 <nav class="drawbar" id="drawBar" hidden aria-label="Herramientas de dibujo"></nav>
 <style>
