@@ -12,7 +12,7 @@ import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
 import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
 import { respaldarPlano, respaldarEnGitHub } from './respaldo.js'
 import { initDibujo } from './dibujo.js'
-import { dwgADxf } from './acadrust.js'
+import { dwgADxf, dxfADwg } from './acadrust.js'
 
 // Motor de lectura de DWG: 'rust' (acadrust, por defecto) o 'libredwg'.
 const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust' } catch { return 'rust' } }
@@ -55,6 +55,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     }
     const bytes = await file.arrayBuffer()
     const id = planId(file)
+    idAbierto = id
     // Guardar una copia antes de abrir (el visor puede quedarse con el buffer).
     const saved = savePlan(file, bytes.slice(0)).catch(e => { console.warn('No se pudo guardar el plano', e); return null })
     respaldarPlano(file, bytes.slice(0))
@@ -70,6 +71,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     const rec = await getPlan(id).catch(() => null)
     if (!rec) { err.textContent = 'Ese plano ya no está guardado en este dispositivo.'; renderLibrary(); return }
     const bytes = await rec.data.arrayBuffer()
+    idAbierto = id
     // También se copia a GitHub (si ya está igual allá, no sube nada).
     respaldarEnGitHub({ name: rec.name }, bytes.slice(0))
     if (await openBytes(rec.name, bytes)) {
@@ -122,6 +124,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     })
   }
 
+  let idAbierto = null // id del plano en Mis planos
   let originalAbierto = null // copia del archivo abierto, para Compartir sin cambios
   async function openBytes (name, bytes) {
     originalAbierto = new Blob([bytes])
@@ -292,7 +295,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
 
   function onOpened (m, name) {
     const db = m.curDocument.database
-    current = { db, name, fileUnits: db.insunits ?? 0, original: originalAbierto }
+    current = { db, name, fileUnits: db.insunits ?? 0, original: originalAbierto, id: idAbierto }
     $('unitSel').value = store.get('visor.unidad.' + name) ?? ''
     applyUnits()
     $('setBtn').hidden = false
@@ -372,7 +375,8 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   const dibujo = initDibujo({
     $, getManager: () => manager, getCurrent: () => current,
     savePlanAs, scheduleThumb, renderLibrary,
-    onSaved: (name, bytes) => { if (current) current.name = name; $('fname').textContent = name; respaldarEnGitHub({ name }, bytes.slice(0).buffer) }
+    deletePlan, dxfADwg,
+    onSaved: (name, bytes, id) => { if (current) { current.name = name; current.id = id; current.original = new Blob([bytes]) } $('fname').textContent = name; respaldarEnGitHub({ name }, bytes.slice(0).buffer) }
   })
 
   renderLibrary()

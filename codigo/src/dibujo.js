@@ -28,7 +28,7 @@ const COLORES = [['Rojo', '#ff3b30'], ['Naranja', '#ff9500'], ['Amarillo', '#ffd
 // Grosor base del trazo en píxeles de pantalla (al zoom en que se dibuja).
 const GROSORES = [['Fino', 1.6], ['Medio', 3.2], ['Grueso', 6.5]]
 
-export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThumb, renderLibrary, onSaved }) {
+export function initDibujo ({ $, getManager, getCurrent, savePlanAs, deletePlan, dxfADwg, scheduleThumb, renderLibrary, onSaved }) {
   const bar = $('drawBar'), toggle = $('drawBtn'), viewer = $('viewer')
   let color = COLORES[0][1]
   let baseWidth = GROSORES[1][1]
@@ -324,30 +324,55 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     return base + '-editado.dxf'
   }
 
-  async function guardar () {
-    const m = getManager(), doc = m && m.curDocument
-    if (!doc) return
-    setPencil(false); cancel()
-    msg('Guardando…')
-    try {
-      const out = doc.database.dxfOut(undefined, 6)
-      const bytes = typeof out === 'string' ? new TextEncoder().encode(out) : new Uint8Array(out)
-      const name = nombreEditado()
-      const id = 'editado|' + name
-      await savePlanAs(id, name, bytes)
-      scheduleThumb(id)
-      setDirty(false)
-      onSaved && onSaved(name, bytes)
-      showSaved(name, bytes)
-    } catch (e) {
-      console.error(e)
-      alert('No se pudo guardar: ' + (e && e.message ? e.message : e))
+  // Guarda sobre el mismo plano, con su mismo nombre y formato (DWG o DXF),
+  // sin crear otro en Mis planos.
+  let guardando = null
+  async function armarArchivo () {
+    const m = getManager(), doc = m && m.curDocument, cur = getCurrent()
+    if (!doc || !cur) return null
+    const out = doc.database.dxfOut(undefined, 6)
+    const dxf = typeof out === 'string' ? new TextEncoder().encode(out) : new Uint8Array(out)
+    let name = cur.name, bytes = dxf
+    if (/\.dwg$/i.test(name)) {
+      try {
+        bytes = new Uint8Array((await dxfADwg(dxf.slice().buffer)).dxf)
+      } catch (e) {
+        // Si no se pudo armar el DWG, se guarda como DXF para no perder los cambios
+        console.error(e)
+        name = name.replace(/\.dwg$/i, '.dxf'); bytes = dxf
+        alert('No se pudo guardar como DWG; se guardó como "' + name + '".')
+      }
     }
+    return { name, bytes, cur }
+  }
+  async function guardar () {
+    if (guardando) return guardando
+    setPencil(false); cancel()
+    guardando = (async () => {
+      try {
+        const r = await armarArchivo()
+        if (!r) return null
+        const { name, bytes, cur } = r
+        const id = name + '|' + bytes.byteLength
+        await savePlanAs(id, name, bytes)
+        if (cur.id && cur.id !== id) await deletePlan(cur.id).catch(() => {})
+        scheduleThumb(id)
+        setDirty(false)
+        onSaved && onSaved(name, bytes, id)
+        showSaved(name, bytes)
+        return guardado
+      } catch (e) {
+        console.error(e)
+        alert('No se pudo guardar: ' + (e && e.message ? e.message : e))
+        return null
+      } finally { guardando = null }
+    })()
+    return guardando
   }
 
   // Tras guardar: queda en "Mis planos" y aparece el botón Compartir.
   function showSaved (name, bytes) {
-    guardado = new File([bytes], name, { type: 'application/dxf' })
+    guardado = new File([bytes], name, { type: 'application/octet-stream' })
     const b = $('topSave')
     b.classList.add('ok')
     setTimeout(() => b.classList.remove('ok'), 2000)
@@ -362,21 +387,18 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
       if (!dirty && cur && cur.original) {
         file = new File([cur.original], cur.name, { type: 'application/octet-stream' })
       } else {
-        // Hay cambios sin guardar: se arma el DXF ya mismo (sin esperar) para que
-        // el iPhone deje abrir el menú de compartir, y se guarda por detrás.
-        const m = getManager(), doc = m && m.curDocument
-        if (!doc) return
-        setPencil(false); cancel()
-        const out = doc.database.dxfOut(undefined, 6)
-        const bytes = typeof out === 'string' ? new TextEncoder().encode(out) : new Uint8Array(out)
-        file = new File([bytes], nombreEditado(), { type: 'application/dxf' })
-        guardado = file
-        const id = 'editado|' + file.name
-        savePlanAs(id, file.name, bytes).then(() => { scheduleThumb(id); setDirty(false); guardado = file; onSaved && onSaved(file.name, bytes); renderLibrary() }).catch(e => console.error(e))
+        // Hay cambios sin guardar: primero se guardan sobre el mismo plano
+        file = await guardar()
+        if (!file) return
       }
     }
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: file.name }) } catch {}
+      try {
+        await navigator.share({ files: [file], title: file.name })
+      } catch (e) {
+        // El iPhone no deja abrir el menú si guardar tardó: el botón parpadea para tocarlo otra vez
+        if (e && e.name === 'NotAllowedError') { const b = $('topShare'); b.classList.add('listo'); setTimeout(() => b.classList.remove('listo'), 6000) }
+      }
       return
     }
     const url = URL.createObjectURL(file), a = document.createElement('a')

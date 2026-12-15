@@ -14,6 +14,15 @@ function getWorker () {
   return worker
 }
 
+// DXF (como lo arma el visor al guardar) → DWG. Devuelve { dxf: ArrayBuffer con el DWG, ms }.
+export function dxfADwg (bytes) {
+  const id = ++seq
+  return new Promise((resolve, reject) => {
+    pend.set(id, { resolve, reject })
+    getWorker().postMessage({ id, bytes, op: 'dxf_a_dwg' }, [bytes])
+  })
+}
+
 // Devuelve { dxf: ArrayBuffer, ms } o lanza un error si acadrust no puede leer el archivo.
 export function dwgADxf (bytes) {
   const id = ++seq
