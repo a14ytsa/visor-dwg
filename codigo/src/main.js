@@ -10,7 +10,7 @@ import {
 import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode, AcDbSysVarManager, AcDbSystemVariables } from '@mlightcad/data-model'
 import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
 import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
-import { respaldarPlano, respaldarEnGitHub, configGitHub, guardarConfigGitHub, probarGitHub } from './respaldo.js'
+import { respaldarPlano } from './respaldo.js'
 import { initDibujo } from './dibujo.js'
 import { dwgADxf } from './acadrust.js'
 
@@ -58,7 +58,6 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     // Guardar una copia antes de abrir (el visor puede quedarse con el buffer).
     const saved = savePlan(file, bytes.slice(0)).catch(e => { console.warn('No se pudo guardar el plano', e); return null })
     respaldarPlano(file, bytes.slice(0))
-    respaldarEnGitHub(file, bytes.slice(0))
     if (await openBytes(file.name, bytes)) {
       if (await saved) { askPersistence(); scheduleThumb(id) }
     }
@@ -346,34 +345,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     renderSnaps()
   })
 
-  // Copia en GitHub (repositorio y llave guardados solo en este navegador)
-  const pintarEstadoGh = () => {
-    const c = configGitHub(), e = c.estado, n = $('ghNote')
-    if (!c.repo || !c.token) { n.textContent = 'Sin configurar: los planos no se copian a GitHub.'; return }
-    if (!e) { n.textContent = `Activo: cada plano que subas se copia a ${c.repo}.`; return }
-    const h = new Date(e.cuando).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })
-    n.textContent = e.ok ? `✅ Última copia: ${e.nombre}${e.igual ? ' (ya estaba igual)' : ''} · ${h}` : `⚠️ No se copió ${e.nombre}: ${e.motivo} · ${h}`
-  }
-  $('ghRepo').value = configGitHub().repo || ''
-  $('ghToken').value = configGitHub().token ? '••••••••' : ''
-  $('ghGuardar').addEventListener('click', async () => {
-    const actual = configGitHub()
-    const repo = $('ghRepo').value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$|\/$/g, '')
-    const tok = $('ghToken').value.trim()
-    const token = tok === '••••••••' ? actual.token : tok
-    if (!repo && !token) { guardarConfigGitHub({}); pintarEstadoGh(); return }
-    if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !token) { $('ghNote').textContent = 'Escribe el repositorio como usuario/nombre y pega la llave.'; return }
-    $('ghNote').textContent = 'Probando la conexión…'
-    const r = await probarGitHub({ repo, token })
-    if (!r.ok) { $('ghNote').textContent = '⚠️ No quedó activo: ' + r.motivo + '.'; return }
-    guardarConfigGitHub({ repo, token })
-    $('ghToken').value = '••••••••'
-    pintarEstadoGh()
-  })
-  addEventListener('respaldo-github', pintarEstadoGh)
-  pintarEstadoGh()
-
-  $('setBtn').addEventListener('click', () => { renderSnaps(); pintarEstadoGh(); panel.hidden = !panel.hidden })
+  $('setBtn').addEventListener('click', () => { renderSnaps(); panel.hidden = !panel.hidden })
   $('closePanel').addEventListener('click', () => { panel.hidden = true })
   addEventListener('keydown', e => { if (e.key === 'Escape') panel.hidden = true })
 
