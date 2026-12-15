@@ -10,7 +10,7 @@ import {
 import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode, AcDbSysVarManager, AcDbSystemVariables } from '@mlightcad/data-model'
 import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
 import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
-import { respaldarPlano } from './respaldo.js'
+import { respaldarPlano, respaldarEnGitHub } from './respaldo.js'
 import { initDibujo } from './dibujo.js'
 import { dwgADxf } from './acadrust.js'
 
@@ -58,6 +58,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     // Guardar una copia antes de abrir (el visor puede quedarse con el buffer).
     const saved = savePlan(file, bytes.slice(0)).catch(e => { console.warn('No se pudo guardar el plano', e); return null })
     respaldarPlano(file, bytes.slice(0))
+    respaldarEnGitHub(file, bytes.slice(0))
     if (await openBytes(file.name, bytes)) {
       if (await saved) { askPersistence(); scheduleThumb(id) }
     }
