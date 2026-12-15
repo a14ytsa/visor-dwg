@@ -122,7 +122,9 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     })
   }
 
+  let originalAbierto = null // copia del archivo abierto, para Compartir sin cambios
   async function openBytes (name, bytes) {
+    originalAbierto = new Blob([bytes])
     try {
       const m = getManager()
       enganchar(m)
@@ -288,7 +290,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
 
   function onOpened (m, name) {
     const db = m.curDocument.database
-    current = { db, name, fileUnits: db.insunits ?? 0 }
+    current = { db, name, fileUnits: db.insunits ?? 0, original: originalAbierto }
     $('unitSel').value = store.get('visor.unidad.' + name) ?? ''
     applyUnits()
     $('setBtn').hidden = false

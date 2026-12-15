@@ -48,7 +48,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     </div>
     <div class="pinned">
       <button class="tool" data-act="undo" title="Deshacer">${icon('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}<span>Deshacer</span></button>
-      <button class="tool" data-act="share" id="drawShare" title="Compartir el plano guardado" hidden>${icon('M12 3v12M7 8l5-5 5 5M5 13v7h14v-7')}<span>Compartir</span></button>
+      <button class="tool" data-act="share" id="drawShare" title="Compartir el plano">${icon('M12 3v12M7 8l5-5 5 5M5 13v7h14v-7')}<span>Compartir</span></button>
       <button class="savebtn" data-act="save" title="Guardar los cambios">${icon('M5 4h11l3 3v13H5zM8 4v5h8V4M8 20v-6h8v6')}<span>Guardar</span></button>
     </div>
     <div class="penrow" id="penRow" hidden>
@@ -61,12 +61,12 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     </div>
     <div class="msg" id="drawMsg" role="status"></div>`
 
-  const msg = t => { $('drawMsg').textContent = t }
+  const msg = () => {} // la barra de dibujo no muestra textos
   let guardado = null // último archivo guardado, listo para compartir
   const setDirty = v => {
     dirty = v
     bar.querySelector('.savebtn').classList.toggle('dirty', v)
-    if (v) { guardado = null; $('drawShare').hidden = true } // con cambios nuevos, hay que guardar antes de compartir
+    if (v) guardado = null // con cambios nuevos, Compartir arma el archivo otra vez
   }
   addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = '' } })
 
@@ -343,15 +343,13 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
       showSaved(name, bytes)
     } catch (e) {
       console.error(e)
-      msg('No se pudo guardar: ' + (e && e.message ? e.message : e))
+      alert('No se pudo guardar: ' + (e && e.message ? e.message : e))
     }
   }
 
   // Tras guardar: queda en "Mis planos" y aparece el botón Compartir.
   function showSaved (name, bytes) {
     guardado = new File([bytes], name, { type: 'application/dxf' })
-    $('drawShare').hidden = false
-    msg('')
     const etiqueta = bar.querySelector('.savebtn span')
     etiqueta.textContent = '✓ Guardado'
     setTimeout(() => { etiqueta.textContent = 'Guardar' }, 2000)
@@ -360,8 +358,25 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
 
   // Compartir (WhatsApp, correo, Archivos…) o, si el navegador no deja, descargar.
   async function compartir () {
-    const file = guardado
-    if (!file) return
+    let file = guardado
+    if (!file) {
+      const cur = getCurrent()
+      if (!dirty && cur && cur.original) {
+        file = new File([cur.original], cur.name, { type: 'application/octet-stream' })
+      } else {
+        // Hay cambios sin guardar: se arma el DXF ya mismo (sin esperar) para que
+        // el iPhone deje abrir el menú de compartir, y se guarda por detrás.
+        const m = getManager(), doc = m && m.curDocument
+        if (!doc) return
+        setPencil(false); cancel()
+        const out = doc.database.dxfOut(undefined, 6)
+        const bytes = typeof out === 'string' ? new TextEncoder().encode(out) : new Uint8Array(out)
+        file = new File([bytes], nombreEditado(), { type: 'application/dxf' })
+        guardado = file
+        const id = 'editado|' + file.name
+        savePlanAs(id, file.name, bytes).then(() => { scheduleThumb(id); setDirty(false); guardado = file; onSaved && onSaved(file.name, bytes); renderLibrary() }).catch(e => console.error(e))
+      }
+    }
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: file.name }) } catch {}
       return
@@ -372,7 +387,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
   }
 
   return {
-    reset () { setPencil(false); strokes.length = 0; actions.length = 0; setDirty(false); guardado = null; $('drawShare').hidden = true; msg('') },
+    reset () { setPencil(false); strokes.length = 0; actions.length = 0; setDirty(false); guardado = null; msg('') },
     get dirty () { return dirty }
   }
 }
