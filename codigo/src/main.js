@@ -70,6 +70,8 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     const rec = await getPlan(id).catch(() => null)
     if (!rec) { err.textContent = 'Ese plano ya no está guardado en este dispositivo.'; renderLibrary(); return }
     const bytes = await rec.data.arrayBuffer()
+    // También se copia a GitHub (si ya está igual allá, no sube nada).
+    respaldarEnGitHub({ name: rec.name }, bytes.slice(0))
     if (await openBytes(rec.name, bytes)) {
       touchPlan(id)
       if (!rec.thumb) scheduleThumb(id)

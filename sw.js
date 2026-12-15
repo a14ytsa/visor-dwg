@@ -1,7 +1,7 @@
 // Guarda la app para abrirla sin conexión una vez visitada.
 // La página (HTML) siempre se revisa contra el servidor para tomar la última versión;
 // los demás archivos llevan un nombre único por versión, así que pueden salir de caché.
-const CACHE = 'visor-dwg-v12'
+const CACHE = 'visor-dwg-v13'
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', e => e.waitUntil((async () => {
   // Solo borra versiones viejas de esta misma app (en el mismo dominio puede haber otras apps).
