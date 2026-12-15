@@ -129,7 +129,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
         <path d="M60 180H240M60 176V184M240 176V184" stroke="#ffc531"/>
       </svg>
       <h1>Abre tus planos de AutoCAD</h1>
-      <p class="lead">DWG o DXF, en el computador o en el celular. El archivo se lee aquí mismo, en tu navegador: no se sube a ningún servidor.</p>
+      <p class="lead">DWG o DXF, en el computador o en el celular. El archivo se lee aquí mismo, en tu navegador.</p>
       <button class="btn" id="openBtn">Abrir plano</button>
       <button class="btn ghost" id="backBtn" hidden>Volver al plano</button>
       <div class="hint">o arrástralo a esta ventana</div>
@@ -146,7 +146,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .panel{position:fixed;top:60px;right:max(12px,env(safe-area-inset-right));width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 76px);overflow:auto;background:var(--bar);border:1px solid var(--edge);border-radius:12px;padding:18px;z-index:960;box-shadow:0 12px 40px #0008}
 .panel h2{font:700 17px/1.2 Archivo,Inter,sans-serif;margin:0 0 4px}
 .panel h3{font:600 14px Inter,sans-serif;margin:18px 0 8px;color:var(--mute)}
-.panel select{width:100%;min-height:44px;font:16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:0 10px}
+.panel select,.panel input{width:100%;min-height:44px;font:16px Inter,sans-serif;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:0 10px}
 .panel .note{font-size:13px;color:var(--mute);margin:8px 0 0}
 .panel .note b{color:var(--acc);font-weight:600}
 .snaps{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
@@ -184,6 +184,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
     <option value="libredwg">Clásico (LibreDWG)</option>
   </select>
   <p class="note" id="motorNote">Si un plano no abre bien con el lector rápido, el visor usa el clásico automáticamente. El cambio se aplica al abrir el siguiente plano.</p>
+  <h3>Copia de los planos en GitHub</h3>
+  <input id="ghRepo" type="text" placeholder="usuario/repositorio" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;box-sizing:border-box;margin-bottom:6px">
+  <input id="ghToken" type="password" placeholder="Llave (token) de GitHub" autocomplete="off" style="width:100%;box-sizing:border-box">
+  <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn ghost" id="ghGuardar">Guardar y probar</button></div>
+  <p class="note" id="ghNote"></p>
+  <p class="note">Cada plano que subas se copia a ese repositorio privado. La llave queda guardada solo en este navegador.</p>
   <div class="row"><button class="btn" id="closePanel">Listo</button></div>
 </section>
 <div class="carga" id="carga" hidden><div class="box">
