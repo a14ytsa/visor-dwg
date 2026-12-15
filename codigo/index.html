@@ -53,6 +53,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .tool{appearance:none;border:0;background:transparent;color:var(--ink);border-radius:8px;min-width:52px;min-height:48px;padding:4px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:500 11px/1.1 Inter,system-ui,sans-serif;cursor:pointer;flex:none}
 .tool svg,.savebtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tool:hover{background:#2a323b}
+.tool[hidden]{display:none}
 .tool.on{background:var(--acc);color:#1a1400}
 .tool:focus-visible,.savebtn:focus-visible,.wbtn:focus-visible,.sw:focus-visible{outline:2px solid var(--line);outline-offset:1px}
 .savebtn{position:relative;appearance:none;border:0;border-radius:10px;min-height:48px;padding:0 14px;display:flex;align-items:center;gap:8px;background:var(--acc);color:#1a1400;font:700 15px Inter,system-ui,sans-serif;cursor:pointer}

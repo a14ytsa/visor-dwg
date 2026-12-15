@@ -366,7 +366,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   const dibujo = initDibujo({
     $, getManager: () => manager, getCurrent: () => current,
     savePlanAs, scheduleThumb, renderLibrary,
-    onSaved: name => { if (current) current.name = name; $('fname').textContent = name }
+    onSaved: (name, bytes) => { if (current) current.name = name; $('fname').textContent = name; respaldarEnGitHub({ name }, bytes.slice(0).buffer) }
   })
 
   renderLibrary()

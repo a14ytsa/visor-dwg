@@ -48,6 +48,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     </div>
     <div class="pinned">
       <button class="tool" data-act="undo" title="Deshacer">${icon('M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3')}<span>Deshacer</span></button>
+      <button class="tool" data-act="share" id="drawShare" title="Compartir el plano guardado" hidden>${icon('M12 3v12M7 8l5-5 5 5M5 13v7h14v-7')}<span>Compartir</span></button>
       <button class="savebtn" data-act="save" title="Guardar los cambios">${icon('M5 4h11l3 3v13H5zM8 4v5h8V4M8 20v-6h8v6')}<span>Guardar</span></button>
     </div>
     <div class="penrow" id="penRow" hidden>
@@ -61,7 +62,12 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     <div class="msg" id="drawMsg" role="status"></div>`
 
   const msg = t => { $('drawMsg').textContent = t }
-  const setDirty = v => { dirty = v; bar.querySelector('.savebtn').classList.toggle('dirty', v) }
+  let guardado = null // último archivo guardado, listo para compartir
+  const setDirty = v => {
+    dirty = v
+    bar.querySelector('.savebtn').classList.toggle('dirty', v)
+    if (v) { guardado = null; $('drawShare').hidden = true } // con cambios nuevos, hay que guardar antes de compartir
+  }
   addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = '' } })
 
   function cancel () {
@@ -297,6 +303,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     }
     if (act === 'redo') { cancel(); setTimeout(() => m.sendStringToExecute('redo'), 30) }
     if (act === 'save') guardar()
+    if (act === 'share') compartir()
   })
   $('penCustom').addEventListener('input', e => {
     color = e.target.value
@@ -332,7 +339,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
       await savePlanAs(id, name, bytes)
       scheduleThumb(id)
       setDirty(false)
-      onSaved && onSaved(name)
+      onSaved && onSaved(name, bytes)
       showSaved(name, bytes)
     } catch (e) {
       console.error(e)
@@ -340,26 +347,32 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, scheduleThu
     }
   }
 
-  // Tras guardar: queda en "Mis planos"; además se puede descargar o compartir el DXF.
+  // Tras guardar: queda en "Mis planos" y aparece el botón Compartir.
   function showSaved (name, bytes) {
-    const file = new File([bytes], name, { type: 'application/dxf' })
-    $('drawMsg').innerHTML = ''
-    const t = document.createElement('span'); t.textContent = `Guardado en Mis planos como "${name}". `
-    const b = document.createElement('button'); b.className = 'linkbtn'
-    const canShare = navigator.canShare && navigator.canShare({ files: [file] })
-    b.textContent = canShare ? 'Compartir o guardar en Archivos' : 'Descargar DXF'
-    b.addEventListener('click', async () => {
-      if (canShare) { try { await navigator.share({ files: [file], title: name }) } catch {} return }
-      const url = URL.createObjectURL(file), a = document.createElement('a')
-      a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 4000)
-    })
-    $('drawMsg').append(t, b)
+    guardado = new File([bytes], name, { type: 'application/dxf' })
+    $('drawShare').hidden = false
+    msg('')
+    const etiqueta = bar.querySelector('.savebtn span')
+    etiqueta.textContent = '✓ Guardado'
+    setTimeout(() => { etiqueta.textContent = 'Guardar' }, 2000)
     renderLibrary()
   }
 
+  // Compartir (WhatsApp, correo, Archivos…) o, si el navegador no deja, descargar.
+  async function compartir () {
+    const file = guardado
+    if (!file) return
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: file.name }) } catch {}
+      return
+    }
+    const url = URL.createObjectURL(file), a = document.createElement('a')
+    a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 4000)
+  }
+
   return {
-    reset () { setPencil(false); strokes.length = 0; actions.length = 0; setDirty(false); msg('') },
+    reset () { setPencil(false); strokes.length = 0; actions.length = 0; setDirty(false); guardado = null; $('drawShare').hidden = true; msg('') },
     get dirty () { return dirty }
   }
 }
