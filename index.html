@@ -2,13 +2,20 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Visor DWG</title>
 <meta name="claude:search" content="Visor de planos DWG y DXF que funciona en el navegador, también en el celular. Se abre un archivo de AutoCAD desde el dispositivo o arrastrándolo, y se navega con zoom, desplazamiento y control de capas. Interfaz oscura tipo mesa de dibujo con el plano a pantalla completa.">
 <meta name="theme-color" content="#14181d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<style>:root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;--bg:#14181d;--bar:#1c2229;--ink:#e8edf2;--mute:#93a1ae;--line:#5cc8ff;--acc:#ffc531;--edge:#2b333c}*{box-sizing:border-box;min-width:0}html,body{background:var(--bg);height:100%;color:var(--ink);margin:0;font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}[hidden]{display:none!important}@media (prefers-reduced-motion:reduce){*,:before,:after{transition:none!important;animation:none!important}}</style>
+<style>:root{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;--bg:#14181d;--bar:#1c2229;--ink:#e8edf2;--mute:#93a1ae;--line:#5cc8ff;--acc:#ffc531;--edge:#2b333c}*{box-sizing:border-box;min-width:0}html,body{touch-action:manipulation;background:var(--bg);height:100%;color:var(--ink);margin:0;font:16px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}[hidden]{display:none!important}@media (prefers-reduced-motion:reduce){*,:before,:after{transition:none!important;animation:none!important}}</style>
+<script>
+// En el iPhone, pellizcar sobre la barra o los botones agrandaba la página entera
+// y la barra de abajo quedaba detrás de la barra de Safari. Se bloquea ese zoom
+// de la página; el zoom del plano sigue funcionando igual.
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }))
+document.addEventListener('touchmove', e => { if (e.scale !== undefined && e.scale !== 1) e.preventDefault() }, { passive: false })
+</script>
   <script type="module" crossorigin src="./assets/index-Y3zDBEZP.js"></script>
 </head>
 <body>
