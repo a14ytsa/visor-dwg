@@ -330,19 +330,23 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, deletePlan,
   async function armarArchivo () {
     const m = getManager(), doc = m && m.curDocument, cur = getCurrent()
     if (!doc || !cur) return null
-    const out = doc.database.dxfOut(undefined, 6)
-    const dxf = typeof out === 'string' ? new TextEncoder().encode(out) : new Uint8Array(out)
-    let name = cur.name, bytes = dxf
+    const armarDxf = () => {
+      const out = doc.database.dxfOut(undefined, 6)
+      return typeof out === 'string' ? new TextEncoder().encode(out) : new Uint8Array(out)
+    }
+    let name = cur.name, bytes
     if (/\.dwg$/i.test(name)) {
       try {
-        bytes = new Uint8Array((await dxfADwg(dxf.slice().buffer)).dxf)
+        // se pasa el DXF al worker sin copiarlo, para no duplicar la memoria
+        bytes = new Uint8Array((await dxfADwg(armarDxf().buffer)).dxf)
       } catch (e) {
         // Si no se pudo armar el DWG, se guarda como DXF para no perder los cambios
         console.error(e)
-        name = name.replace(/\.dwg$/i, '.dxf'); bytes = dxf
+        name = name.replace(/\.dwg$/i, '.dxf'); bytes = armarDxf()
         alert('No se pudo guardar como DWG; se guardó como "' + name + '".')
       }
     }
+    if (!bytes) bytes = armarDxf()
     return { name, bytes, cur }
   }
   async function guardar () {

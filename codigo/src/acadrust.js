@@ -8,6 +8,10 @@ function getWorker () {
   worker.onmessage = (e) => {
     const p = pend.get(e.data.id); if (!p) return
     pend.delete(e.data.id)
+    // El módulo Rust se queda con toda la memoria que usó (unos 600 MB con un plano
+    // grande) y en el iPhone eso hacía que Safari cerrara la página al guardar.
+    // Se cierra el worker al terminar cada trabajo para devolver esa memoria.
+    if (!pend.size) { worker.terminate(); worker = null }
     e.data.ok ? p.resolve(e.data) : p.reject(new Error(e.data.error))
   }
   worker.onerror = (e) => { for (const p of pend.values()) p.reject(new Error(e.message || 'worker')); pend.clear(); worker = null }

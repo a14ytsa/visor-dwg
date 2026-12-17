@@ -376,7 +376,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     $, getManager: () => manager, getCurrent: () => current,
     savePlanAs, scheduleThumb, renderLibrary,
     deletePlan, dxfADwg,
-    onSaved: (name, bytes, id) => { if (current) { current.name = name; current.id = id; current.original = new Blob([bytes]) } $('fname').textContent = name; respaldarEnGitHub({ name }, bytes.slice(0).buffer) }
+    onSaved: (name, bytes, id) => { if (current) { current.name = name; current.id = id; current.original = new Blob([bytes]) } $('fname').textContent = name; setTimeout(() => respaldarEnGitHub({ name }, bytes.buffer), 2500) }
   })
 
   renderLibrary()
