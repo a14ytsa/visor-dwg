@@ -1,4 +1,5 @@
 import { trackCommands, debugState, setRadioSnap } from './snap-perpendicular.js'
+import { ajustarTextoMedir } from './medida-cotas.js'
 import {
   AcApDocManager,
   AcApSettingManager,
@@ -7,7 +8,7 @@ import {
   LIBREDWG_PARSER_WORKER_FILE,
   MTEXT_RENDERER_WORKER_FILE
 } from '@mlightcad/cad-simple-viewer'
-import { AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode, AcDbSysVarManager, AcDbSystemVariables } from '@mlightcad/data-model'
+import { AcGeBox2d, AcDbDatabaseConverterManager, AcDbFileType, AcDbOsnapMode, acdbHasOsnapMode, acdbToggleOsnapMode, AcDbSysVarManager, AcDbSystemVariables } from '@mlightcad/data-model'
 import { AcDbLibreDwgConverter } from '@mlightcad/libredwg-converter'
 import { savePlan, savePlanAs, setThumb, touchPlan, listPlans, getPlan, deletePlan, askPersistence, planId } from './biblioteca.js'
 import { respaldarPlano, respaldarEnGitHub } from './respaldo.js'
@@ -40,7 +41,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
       webworkerFileUrls: { dwgParser: dwgWorker, mtextRender: mtextWorker }
     })
     trackCommands(manager)
-    window.visor = { manager, debugState } // acceso para depurar desde la consola
+    window.visor = { manager, debugState, AcGeBox2d, getCurrent: () => current } // acceso para depurar desde la consola
     return manager
   }
 
@@ -119,6 +120,8 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
       })
     })
     m.events.initialSceneReady.addEventListener(() => {
+      // ya están todas las entidades: el texto de Medir toma la altura de las cotas
+      if (current && m.curDocument) current.alturaMedir = ajustarTextoMedir(m.curDocument.database)
       if ($('carga').hidden) return
       carga.parar(); carga.poner(100, 'Listo'); setTimeout(() => carga.ocultar(), 350)
     })
