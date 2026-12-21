@@ -84,6 +84,10 @@ aside{display:grid;gap:12px;align-content:start}
   <div id="busy" aria-live="polite">Contando…</div>
  </div>
  <aside>
+  <div class="seg" role="group" aria-label="Cómo contar">
+   <button id="hIa" aria-pressed="true">Con IA<small>Cuenta sola al tomar la foto</small></button>
+   <button id="hMan" aria-pressed="false">Manual<small>Tú tocas cada una</small></button>
+  </div>
   <div class="seg" role="group" aria-label="Qué contar">
    <button id="mEnds" aria-pressed="true">Puntas cortadas<small>Varilla recta vista de frente</small></button>
    <button id="mBent" aria-pressed="false">Dobladas<small>Estribos, ganchos, figuradas</small></button>
@@ -97,9 +101,10 @@ aside{display:grid;gap:12px;align-content:start}
    <button id="recount" class="sec" disabled>Volver a contar</button>
    <button id="undo" class="sec" disabled>Deshacer</button>
   </div>
+  <button id="clear" class="sec" disabled>Borrar todos los puntos</button>
   <button id="save" class="sec" disabled>Guardar imagen marcada</button>
   <p id="msg" aria-live="polite"></p>
-  <p class="help">Corrige a mano: toca donde falte una para agregarla, o toca un punto para quitarlo. El total se actualiza solo.</p>
+  <p class="help" id="help"></p>
  </aside>
  <input id="fCam" type="file" accept="image/*" capture="environment" hidden>
  <input id="fGal" type="file" accept="image/*" hidden>
@@ -115,13 +120,13 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 // la clave llega una sola vez por el enlace (#k=...), se guarda en el celular y se borra de la barra
 if(location.hash.startsWith('#k=')){store.set('vk',decodeURIComponent(location.hash.slice(3)));history.replaceState(null,'',location.pathname)}
 
-let img=null,pts=[],hist=[],dotR=10,mode=store.get('vmode2')||'ends';
+let img=null,pts=[],hist=[],dotR=10,mode=store.get('vmode2')||'ends',how=store.get('vhow')||'ia';
 const cv=$('cv'),ctx=cv.getContext('2d');
 
 $('apiKey').value=store.get('vk')||'';
 $('model').value=store.get('vm2')||'auto';
 $('tiles').value=store.get('vtiles')||'1';
-if(!$('apiKey').value)toggleCfg(true);
+if(!$('apiKey').value&&how==='ia')toggleCfg(true);
 
 function toggleCfg(on){$('cfg').classList.toggle('on',on);$('cfgBtn').setAttribute('aria-expanded',on)}
 $('cfgBtn').onclick=()=>toggleCfg(!$('cfg').classList.contains('on'));
@@ -135,8 +140,18 @@ function setMode(m){
  $('tip').textContent=m==='ends'?'Fotografía las puntas cortadas de frente, con buena luz y lo más cerca posible.':'Fotografía el paquete de dobladas de lado, de forma que se vea cada pieza.';
 }
 setMode(mode);
-$('mEnds').onclick=()=>{if(mode!=='ends'){setMode('ends');if(img)count()}};
-$('mBent').onclick=()=>{if(mode!=='bent'){setMode('bent');if(img)count()}};
+function setHow(h){
+ how=h;store.set('vhow',h);
+ $('hIa').setAttribute('aria-pressed',h==='ia');$('hMan').setAttribute('aria-pressed',h==='man');
+ $('recount').textContent=h==='ia'?'Volver a contar':'Contar con IA';
+ $('help').textContent=h==='ia'?'Corrige a mano: toca donde falte una para agregarla, o toca un punto para quitarlo. El total se actualiza solo.':'Toca cada varilla para marcarla con un punto numerado. Toca un punto para quitarlo. Puedes acercar la foto con dos dedos.';
+}
+setHow(how);
+$('hIa').onclick=()=>setHow('ia');
+$('hMan').onclick=()=>{setHow('man');say(img?'Modo manual: toca cada varilla.':'')};
+$('clear').onclick=()=>{if(pts.length){hist.push(pts.slice());pts=[];draw();say('Puntos borrados.')}};
+$('mEnds').onclick=()=>{if(mode!=='ends'){setMode('ends');if(img&&how==='ia')count()}};
+$('mBent').onclick=()=>{if(mode!=='bent'){setMode('bent');if(img&&how==='ia')count()}};
 
 $('shoot').onclick=()=>$('fCam').click();
 $('pick').onclick=()=>$('fGal').click();
@@ -149,7 +164,7 @@ function load(f){
   const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
   img=c;pts=[];hist=[];cv.width=c.width;cv.height=c.height;
-  $('empty').hidden=true;cv.hidden=false;draw();count();
+  $('empty').hidden=true;cv.hidden=false;draw();if(how==='ia')count();else say('Modo manual: toca cada varilla para marcarla.');
  };
  im.onerror=()=>say('No se pudo abrir la imagen.',true);
  im.src=u;
@@ -169,7 +184,7 @@ function draw(){
   pts.forEach((p,i)=>ctx.fillText(i+1,p.x,p.y+1));
  }
  $('num').textContent=pts.length;
- $('recount').disabled=$('save').disabled=false;$('undo').disabled=!hist.length;
+ $('recount').disabled=$('save').disabled=false;$('undo').disabled=!hist.length;$('clear').disabled=!pts.length;
 }
 function nnMedian(list){
  if(list.length<2)return 0;
@@ -178,6 +193,8 @@ function nnMedian(list){
 }
 function estimateR(){
  if(!img)return 10;
+ const css=cv.width/(cv.clientWidth||cv.width);
+ if(how==='man'){const nn=nnMedian(pts);return nn?Math.max(3*css,Math.min(nn*0.4,9*css)):7*css}
  const nn=nnMedian(pts);
  return nn?Math.max(5,Math.min(22,nn*0.32)):Math.max(8,img.width/110);
 }
@@ -186,7 +203,7 @@ cv.addEventListener('click',e=>{
  if(!img||$('busy').classList.contains('on'))return;
  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;
  hist.push(pts.slice());
- const hit=pts.findIndex(p=>Math.hypot(p.x-x,p.y-y)<=Math.max(dotR*1.4,14));
+ const hit=pts.findIndex(p=>Math.hypot(p.x-x,p.y-y)<=Math.max(dotR*1.3,6*cv.width/r.width));
  if(hit>=0)pts.splice(hit,1);else pts.push({x,y});
  draw();say(hit>=0?'Punto quitado.':'Agregada.');
 });
