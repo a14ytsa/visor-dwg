@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contador de varillas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#ddd,#2a2a2a);--red:#e4002b;--card:light-dark(#f4f4f4,#181818)}
 *{box-sizing:border-box;min-width:0}
@@ -40,13 +40,13 @@ header h1{margin:0;font-size:clamp(26px,6vw,40px)}
   <small>Se guarda solo en este celular. No queda en el código publicado.</small>
  </label>
  <label>Modelo
-  <input id="model" value="gemini-3.1-flash-lite-preview">
-  <small>Si este modelo falla, la app reintenta con gemini-3.1-flash-lite.</small>
+  <input id="model" value="auto">
+  <small>"auto" prueba el Gemini Flash más nuevo disponible y recuerda el que funcionó.</small>
  </label>
- <label>Precisión
-  <select id="mode">
-   <option value="1">Normal (1 consulta)</option>
-   <option value="4" selected>Alta: divide la foto en 4 partes (paquetes grandes)</option>
+ <label>Puntas muy juntas (paquetes de más de 150)
+  <select id="tiles">
+   <option value="1" selected>No: una sola consulta</option>
+   <option value="4">Sí: revisar la foto por zonas</option>
   </select>
  </label>
  <button id="saveCfg">Guardar ajustes</button>
@@ -54,14 +54,18 @@ header h1{margin:0;font-size:clamp(26px,6vw,40px)}
 
 <style>
 main{max-width:1100px;margin:auto;padding:0 16px 32px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 300px}}
-.stage{position:relative;background:var(--card);border-radius:12px;min-height:50vh;display:grid;place-items:center;overflow:hidden}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 320px}}
+.stage{position:relative;background:var(--card);border-radius:12px;min-height:45vh;display:grid;place-items:center;overflow:hidden}
 .stage canvas{width:100%;height:auto;display:block;touch-action:manipulation}
 .empty{padding:32px;text-align:center;color:var(--mut)}
 .empty .big{font-size:clamp(32px,8vw,52px);color:var(--ink);margin:0 0 8px}
 #busy{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);font-weight:600;text-align:center;padding:16px}
 #busy.on{display:grid}
 aside{display:grid;gap:12px;align-content:start}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--card);padding:6px;border-radius:12px}
+.seg button{background:transparent;color:var(--ink);padding:6px 10px;line-height:1.2}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg small{display:block;font-weight:400;font-size:13px;opacity:.8}
 .count{background:var(--red);color:#fff;border-radius:12px;padding:16px}
 .count .big{font-size:clamp(64px,18vw,112px);margin:0}
 .count p{margin:0;font-weight:600}
@@ -75,12 +79,16 @@ aside{display:grid;gap:12px;align-content:start}
 </style>
 <main>
  <div class="stage" id="stage">
-  <div class="empty" id="empty"><p class="big">Toma una foto</p><p>Fotografía las puntas del paquete de varilla de frente, con buena luz.</p></div>
+  <div class="empty" id="empty"><p class="big">Toma una foto</p><p id="tip">Fotografía las puntas cortadas de frente, con buena luz y lo más cerca posible.</p></div>
   <canvas id="cv" hidden></canvas>
-  <div id="busy" aria-live="polite">Contando varillas…</div>
+  <div id="busy" aria-live="polite">Contando…</div>
  </div>
  <aside>
-  <div class="count"><p class="big" id="num">0</p><p>varillas detectadas</p></div>
+  <div class="seg" role="group" aria-label="Qué contar">
+   <button id="mEnds" aria-pressed="true">Puntas cortadas<small>Varilla recta vista de frente</small></button>
+   <button id="mBent" aria-pressed="false">Dobladas<small>Estribos, ganchos, figuradas</small></button>
+  </div>
+  <div class="count"><p class="big" id="num">0</p><p id="numLbl">puntas cortadas</p></div>
   <div class="row">
    <button id="shoot">Tomar foto</button>
    <button id="pick" class="sec">Elegir de galería</button>
@@ -91,7 +99,7 @@ aside{display:grid;gap:12px;align-content:start}
   </div>
   <button id="save" class="sec" disabled>Guardar imagen marcada</button>
   <p id="msg" aria-live="polite"></p>
-  <p class="help">Corrige a mano: toca una varilla sin punto para agregarla, o toca un punto para quitarlo. El total se actualiza solo.</p>
+  <p class="help">Corrige a mano: toca donde falte una para agregarla, o toca un punto para quitarlo. El total se actualiza solo.</p>
  </aside>
  <input id="fCam" type="file" accept="image/*" capture="environment" hidden>
  <input id="fGal" type="file" accept="image/*" hidden>
@@ -101,24 +109,34 @@ aside{display:grid;gap:12px;align-content:start}
 {
 const $=i=>document.getElementById(i);
 const COLORS=['#e4002b','#00a651','#0072ce','#ff8c00','#9b30ff','#00b7c3','#ffd200','#ff3fa4'];
-const FALLBACK='gemini-3.1-flash-lite';
-const DEFAULT_KEY='';
+const CHAIN=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash','gemini-3-flash-preview','gemini-3.1-flash-lite'];
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
 // la clave llega una sola vez por el enlace (#k=...), se guarda en el celular y se borra de la barra
-if(location.hash.startsWith('#k=')){try{localStorage.setItem('vk',decodeURIComponent(location.hash.slice(3)))}catch(e){}history.replaceState(null,'',location.pathname)}
-let img=null,pts=[],hist=[],dotR=10;
+if(location.hash.startsWith('#k=')){store.set('vk',decodeURIComponent(location.hash.slice(3)));history.replaceState(null,'',location.pathname)}
+
+let img=null,pts=[],hist=[],dotR=10,mode=store.get('vmode2')||'ends';
 const cv=$('cv'),ctx=cv.getContext('2d');
 
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-$('apiKey').value=store.get('vk')||DEFAULT_KEY;
-$('model').value=store.get('vm')||$('model').value;
-$('mode').value=store.get('vmode')||$('mode').value;
+$('apiKey').value=store.get('vk')||'';
+$('model').value=store.get('vm2')||'auto';
+$('tiles').value=store.get('vtiles')||'1';
 if(!$('apiKey').value)toggleCfg(true);
 
 function toggleCfg(on){$('cfg').classList.toggle('on',on);$('cfgBtn').setAttribute('aria-expanded',on)}
 $('cfgBtn').onclick=()=>toggleCfg(!$('cfg').classList.contains('on'));
-$('saveCfg').onclick=()=>{store.set('vk',$('apiKey').value.trim());store.set('vm',$('model').value.trim());store.set('vmode',$('mode').value);toggleCfg(false);say('Ajustes guardados.')};
-
+$('saveCfg').onclick=()=>{store.set('vk',$('apiKey').value.trim());store.set('vm2',$('model').value.trim()||'auto');store.set('vtiles',$('tiles').value);store.set('vworks','');toggleCfg(false);say('Ajustes guardados.')};
 function say(t,err){$('msg').textContent=t;$('msg').className=err?'err':''}
+
+function setMode(m){
+ mode=m;store.set('vmode2',m);
+ $('mEnds').setAttribute('aria-pressed',m==='ends');$('mBent').setAttribute('aria-pressed',m==='bent');
+ $('numLbl').textContent=m==='ends'?'puntas cortadas':'piezas dobladas';
+ $('tip').textContent=m==='ends'?'Fotografía las puntas cortadas de frente, con buena luz y lo más cerca posible.':'Fotografía el paquete de dobladas de lado, de forma que se vea cada pieza.';
+}
+setMode(mode);
+$('mEnds').onclick=()=>{if(mode!=='ends'){setMode('ends');if(img)count()}};
+$('mBent').onclick=()=>{if(mode!=='bent'){setMode('bent');if(img)count()}};
 
 $('shoot').onclick=()=>$('fCam').click();
 $('pick').onclick=()=>$('fGal').click();
@@ -127,7 +145,6 @@ $('fCam').onchange=$('fGal').onchange=e=>{const f=e.target.files[0];e.target.val
 function load(f){
  const u=URL.createObjectURL(f),im=new Image();
  im.onload=()=>{
-  // reduce a máx 2000 px para enviar y dibujar
   const s=Math.min(1,2000/Math.max(im.width,im.height));
   const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
@@ -141,7 +158,7 @@ function load(f){
 function draw(){
  if(!img)return;
  ctx.drawImage(img,0,0);
- dotR=pts.length?Math.max(5,Math.min(22,estimateR())):Math.max(8,img.width/120);
+ dotR=estimateR();
  pts.forEach((p,i)=>{
   ctx.beginPath();ctx.arc(p.x,p.y,dotR,0,7);
   ctx.fillStyle=COLORS[i%COLORS.length];ctx.fill();
@@ -154,82 +171,136 @@ function draw(){
  $('num').textContent=pts.length;
  $('recount').disabled=$('save').disabled=false;$('undo').disabled=!hist.length;
 }
-// radio del punto según la distancia típica entre varillas vecinas
+function nnMedian(list){
+ if(list.length<2)return 0;
+ const d=list.slice(0,120).map(a=>{let m=1e9;for(const b of list)if(a!==b){const q=Math.hypot(a.x-b.x,a.y-b.y);if(q<m)m=q}return m}).sort((a,b)=>a-b);
+ return d[d.length>>1];
+}
 function estimateR(){
- if(pts.length<2)return img.width/60;
- const sample=pts.slice(0,80),d=[];
- sample.forEach(a=>{let m=1e9;pts.forEach(b=>{if(a!==b){const q=Math.hypot(a.x-b.x,a.y-b.y);if(q<m)m=q}});d.push(m)});
- d.sort((a,b)=>a-b);return d[d.length>>1]*0.32;
+ if(!img)return 10;
+ const nn=nnMedian(pts);
+ return nn?Math.max(5,Math.min(22,nn*0.32)):Math.max(8,img.width/110);
 }
 
 cv.addEventListener('click',e=>{
  if(!img||$('busy').classList.contains('on'))return;
  const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*cv.width/r.width,y=(e.clientY-r.top)*cv.height/r.height;
  hist.push(pts.slice());
- const hit=pts.findIndex(p=>Math.hypot(p.x-x,p.y-y)<=dotR*1.4);
+ const hit=pts.findIndex(p=>Math.hypot(p.x-x,p.y-y)<=Math.max(dotR*1.4,14));
  if(hit>=0)pts.splice(hit,1);else pts.push({x,y});
- draw();say(hit>=0?'Punto quitado.':'Varilla agregada.');
+ draw();say(hit>=0?'Punto quitado.':'Agregada.');
 });
 $('undo').onclick=()=>{if(hist.length){pts=hist.pop();draw()}};
 $('recount').onclick=count;
 $('save').onclick=()=>{
- const a=document.createElement('a');a.download=`varillas_${pts.length}.jpg`;
- ctx.font='800 '+Math.round(img.width/18)+'px Archivo,sans-serif';
- a.href=withBanner();a.click();
-};
-function withBanner(){
  const c=document.createElement('canvas'),h=Math.round(img.width/12);c.width=cv.width;c.height=cv.height+h;
  const g=c.getContext('2d');g.drawImage(cv,0,h);g.fillStyle='#e4002b';g.fillRect(0,0,c.width,h);
- g.fillStyle='#fff';g.font=`800 ${Math.round(h*0.55)}px Archivo,sans-serif`;g.textBaseline='middle';
- g.fillText(`${pts.length} varillas · ${new Date().toLocaleString('es-CO')}`,h*0.3,h/2);
- return c.toDataURL('image/jpeg',0.9);
-}
+ g.fillStyle='#fff';g.font=`800 ${Math.round(h*0.5)}px Archivo,sans-serif`;g.textBaseline='middle';
+ g.fillText(`${pts.length} ${mode==='ends'?'puntas':'dobladas'} · ${new Date().toLocaleString('es-CO')}`,h*0.3,h/2);
+ const a=document.createElement('a');a.download=`varillas_${pts.length}.jpg`;a.href=c.toDataURL('image/jpeg',0.9);a.click();
+};
 
-const PROMPT=`Eres un inspector de obra. La imagen muestra varillas de acero corrugado (barras de refuerzo) vistas por sus puntas o extremos.
-Ubica CADA extremo circular de varilla visible, uno por uno, sin omitir las que estén parcialmente tapadas ni las de los bordes.
-No marques sombras, amarres de alambre, etiquetas ni otros objetos. No repitas una misma varilla.
-Responde solo JSON: {"points":[[y,x],...]} donde y,x es el centro de cada extremo, normalizado de 0 a 1000 respecto a esta imagen.
-Si no hay varillas responde {"points":[]}.`;
+const PROMPTS={
+ends:`Imagen de un paquete de varillas de acero corrugado (barras de refuerzo para construcción).
+Tarea: detectar SOLO las caras de corte de las varillas, es decir los extremos cortados vistos de frente. Se ven como pequeños discos o círculos claros (a menudo con pintura blanca, rosada o de color) al final de cada barra.
+Reglas:
+- Una detección por cada cara de corte visible, incluidas las parcialmente tapadas.
+- NO detectes el costado corrugado de las barras, varillas vistas de lado, barras dobladas, cielo, árboles, edificios, cables, alambres, cadenas, etiquetas ni el piso.
+- Si una zona de la imagen no tiene caras de corte, no pongas nada ahí. Nunca rellenes con un patrón regular.
+- No repitas la misma cara.
+Devuelve solo JSON: una lista de objetos {"box_2d":[ymin,xmin,ymax,xmax]} con coordenadas normalizadas de 0 a 1000. Si no hay ninguna, devuelve [].`,
+bent:`Imagen de varillas de acero corrugado dobladas (estribos, ganchos o figuras dobladas) para construcción.
+Tarea: contar cada PIEZA doblada individual del paquete principal en primer plano.
+Reglas:
+- Un punto por pieza, colocado sobre un doblez o esquina de esa pieza que se vea con claridad.
+- No marques dos veces la misma pieza aunque se vean varios de sus dobleces.
+- No cuentes varillas rectas, alambres de amarre, etiquetas, ni piezas de otros paquetes al fondo.
+- Si no estás seguro de que algo sea una pieza distinta, no lo marques. Nunca rellenes con un patrón regular.
+Devuelve solo JSON: una lista de objetos {"point":[y,x]} con coordenadas normalizadas de 0 a 1000. Si no hay ninguna, devuelve [].`
+};
 
-async function ask(dataUrl,model){
- const key=store.get('vk')||$('apiKey').value.trim()||DEFAULT_KEY;
+function key(){return store.get('vk')||$('apiKey').value.trim()}
+async function call(model,dataUrl){
  const res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
-  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
-  body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:dataUrl.split(',')[1]}},{text:PROMPT}]}],
-   generationConfig:{responseMimeType:'application/json',temperature:0.1}})
+  method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},
+  body:JSON.stringify({contents:[{parts:[{inline_data:{mime_type:'image/jpeg',data:dataUrl.split(',')[1]}},{text:PROMPTS[mode]}]}],
+   generationConfig:{responseMimeType:'application/json',temperature:0.2,maxOutputTokens:30000}})
  });
  const j=await res.json().catch(()=>({}));
  if(!res.ok){const e=new Error(j.error?.message||('Error '+res.status));e.status=res.status;throw e}
- const txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
- const m=txt.match(/\{[\s\S]*\}/);if(!m)return[];
- const o=JSON.parse(m[0]);return(o.points||[]).filter(p=>Array.isArray(p)&&p.length>=2&&isFinite(p[0])&&isFinite(p[1]));
+ const txt=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+ return parse(txt);
 }
-async function askAny(dataUrl){
- const m=(store.get('vm')||$('model').value).trim();
- try{return await ask(dataUrl,m)}
- catch(e){if(m!==FALLBACK&&(e.status===404||e.status===400&&/model/i.test(e.message))){say('Modelo '+m+' no disponible, usando '+FALLBACK+'…');return ask(dataUrl,FALLBACK)}throw e}
+function parse(txt){
+ let o;
+ try{o=JSON.parse(txt)}catch(e){
+  // respuesta cortada: rescata los objetos completos
+  const m=txt.match(/\{[^{}]*\}/g)||[];o=m.map(s=>{try{return JSON.parse(s)}catch(e){return null}}).filter(Boolean);
+ }
+ if(!Array.isArray(o))o=o.points||o.items||o.detections||[];
+ return o.map(d=>{
+  const b=d.box_2d||d.box,p=d.point||(Array.isArray(d)?d:null);
+  if(Array.isArray(b)&&b.length===4&&b.every(isFinite))return{y:(b[0]+b[2])/2,x:(b[1]+b[3])/2,h:Math.abs(b[2]-b[0]),w:Math.abs(b[3]-b[1])};
+  if(Array.isArray(p)&&p.length>=2&&isFinite(p[0])&&isFinite(p[1]))return{y:+p[0],x:+p[1]};
+  return null;
+ }).filter(d=>d&&d.x>=0&&d.x<=1000&&d.y>=0&&d.y<=1000);
 }
-function crop(x,y,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,x,y,w,h,0,0,w,h);return c.toDataURL('image/jpeg',0.88)}
+async function ask(dataUrl){
+ const pref=(store.get('vm2')||'auto').trim();
+ const list=pref&&pref!=='auto'?[pref]:[...new Set([store.get('vworks'),...CHAIN].filter(Boolean))];
+ let last;
+ for(const m of list){
+  try{const r=await call(m,dataUrl);store.set('vworks',m);return{r,m}}
+  catch(e){last=e;if(e.status===401||e.status===403||e.status===429&&list.length===1)throw e;if(e.status!==404&&e.status!==400&&e.status!==429&&e.status!==503)throw e}
+ }
+ throw last;
+}
+
+// descarta cuadrículas inventadas: muchos puntos que caen en una rejilla perfecta
+function isFakeGrid(d){
+ if(d.length<30)return false;
+ const rows={};d.forEach(p=>{const k=Math.round(p.y/3);(rows[k]=rows[k]||[]).push(p.x)});
+ let regular=0;
+ for(const xs of Object.values(rows)){
+  if(xs.length<8)continue;
+  xs.sort((a,b)=>a-b);const g=xs.slice(1).map((v,i)=>v-xs[i]);
+  const m=g.reduce((a,b)=>a+b,0)/g.length,sd=Math.sqrt(g.reduce((a,b)=>a+(b-m)**2,0)/g.length);
+  if(m>0&&sd/m<0.06)regular++;
+ }
+ return regular>=3;
+}
+function cleanBoxes(d){
+ const s=d.filter(p=>p.w&&p.h).map(p=>p.w*p.h).sort((a,b)=>a-b);
+ if(s.length<8)return d;
+ const med=s[s.length>>1];
+ return d.filter(p=>!p.w||(p.w*p.h<med*8&&p.w*p.h>med/8));
+}
+function crop(x,y,w,h){const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,x,y,w,h,0,0,w,h);return c.toDataURL('image/jpeg',0.9)}
 
 async function count(){
  if(!img)return;
- if(!(store.get('vk')||$('apiKey').value.trim()||DEFAULT_KEY)){toggleCfg(true);say('Primero pega tu clave de Gemini en Ajustes.',true);return}
+ if(!key()){toggleCfg(true);say('Primero pega tu clave de Gemini en Ajustes.',true);return}
  $('busy').classList.add('on');say('');
  try{
   const W=img.width,H=img.height,tiles=[];
-  if((store.get('vmode')||$('mode').value)==='4'){
-   const ov=0.12,tw=Math.round(W*(0.5+ov)),th=Math.round(H*(0.5+ov));
+  if(mode==='ends'&&(store.get('vtiles')||'1')==='4'){
+   const ov=0.15,tw=Math.round(W*(0.5+ov)),th=Math.round(H*(0.5+ov));
    for(const ty of[0,H-th])for(const tx of[0,W-tw])tiles.push({x:tx,y:ty,w:tw,h:th});
   }else tiles.push({x:0,y:0,w:W,h:H});
-  const res=await Promise.all(tiles.map(t=>askAny(crop(t.x,t.y,t.w,t.h)).then(ps=>ps.map(([y,x])=>({x:t.x+x/1000*t.w,y:t.y+y/1000*t.h,t})))));
-  let all=res.flat();
-  const prev=pts.slice();pts=all;const r0=estimateR();
-  // une duplicados de las zonas que se traslapan
-  const out=[];
-  all.forEach(p=>{const d=out.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<r0*1.6);if(d){d.x=(d.x+p.x)/2;d.y=(d.y+p.y)/2}else out.push({x:p.x,y:p.y})});
+  let model='',dropped=0;
+  const res=await Promise.all(tiles.map(async t=>{
+   let {r,m}=await ask(crop(t.x,t.y,t.w,t.h));model=m;
+   if(isFakeGrid(r)){({r}=await ask(crop(t.x,t.y,t.w,t.h)));if(isFakeGrid(r)){dropped++;r=[]}}
+   if(mode==='ends')r=cleanBoxes(r);
+   return r.map(p=>({x:t.x+p.x/1000*t.w,y:t.y+p.y/1000*t.h}));
+  }));
+  const all=res.flat(),nn=nnMedian(all)||W/60,out=[];
+  all.forEach(p=>{const d=out.find(q=>Math.hypot(q.x-p.x,q.y-p.y)<nn*0.6);if(d){d.x=(d.x+p.x)/2;d.y=(d.y+p.y)/2}else out.push({x:p.x,y:p.y})});
   out.sort((a,b)=>a.y-b.y||a.x-b.x);
-  hist.push(prev);pts=out;draw();
-  say(pts.length?'Revisa los puntos y corrige si falta o sobra alguno.':'No se detectaron varillas. Intenta una foto más cercana y de frente.');
+  hist.push(pts.slice());pts=out;draw();
+  let t=pts.length?`Revisa los puntos y corrige si falta o sobra alguna. (Modelo: ${model})`:'No se detectó nada. Intenta una foto más cercana y de frente.';
+  if(dropped)t='La IA devolvió un patrón inventado en una zona y se descartó; revisa esa parte. '+t;
+  say(t);
  }catch(e){
   say('No se pudo contar: '+e.message,true);if(e.status===400||e.status===401||e.status===403)toggleCfg(true);
  }finally{$('busy').classList.remove('on')}
@@ -237,3 +308,4 @@ async function count(){
 }
 </script>
 </body>
+</html>
