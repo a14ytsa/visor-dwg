@@ -1,5 +1,6 @@
 import { trackCommands, debugState, setRadioSnap } from './snap-perpendicular.js'
 import { ajustarTextoMedir } from './medida-cotas.js'
+import { initPropiedades } from './propiedades.js'
 import {
   AcApDocManager,
   AcApSettingManager,
@@ -122,6 +123,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     m.events.initialSceneReady.addEventListener(() => {
       // ya están todas las entidades: el texto de Medir toma la altura de las cotas
       if (current && m.curDocument) current.alturaMedir = ajustarTextoMedir(m.curDocument.database)
+      propiedades.enganchar()
       if ($('carga').hidden) return
       carga.parar(); carga.poner(100, 'Listo'); setTimeout(() => carga.ocultar(), 350)
     })
@@ -130,6 +132,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   let idAbierto = null // id del plano en Mis planos
   let originalAbierto = null // copia del archivo abierto, para Compartir sin cambios
   async function openBytes (name, bytes) {
+    propiedades.ocultar()
     originalAbierto = new Blob([bytes])
     try {
       const m = getManager()
@@ -295,6 +298,18 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     }
     $('unitNote').innerHTML = note
   }
+
+  // Panel de propiedades del objeto seleccionado
+  const SIMBOLO = { 1: 'in', 2: 'ft', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km' }
+  const propiedades = initPropiedades({
+    getManager: () => manager,
+    // si el archivo dice mm pero el dibujo parece estar en metros, no se muestra una unidad equivocada
+    unidades: () => {
+      if (!current) return ''
+      if ($('unitSel').value === '' && guessMeters(current.db, current.fileUnits)) return ''
+      return SIMBOLO[current.db.insunits] || ''
+    }
+  })
 
   function onOpened (m, name) {
     const db = m.curDocument.database
