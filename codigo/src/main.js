@@ -1,6 +1,7 @@
 import { trackCommands, debugState, setRadioSnap } from './snap-perpendicular.js'
 import { ajustarTextoMedir } from './medida-cotas.js'
 import { initPropiedades } from './propiedades.js'
+import { initPestanas } from './pestanas.js'
 import {
   AcApDocManager,
   AcApSettingManager,
@@ -28,6 +29,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
 
   const panel = $('panel')
   let manager = null
+  let pestanas = null // se crea más abajo, después del dibujo
   function getManager () {
     if (manager) return manager
     AcDbDatabaseConverterManager.instance.register(
@@ -68,18 +70,20 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   }
 
   // Abre un plano ya guardado en la biblioteca.
-  async function openSaved (id) {
+  async function openSaved (id, desdePestana) {
     err.textContent = ''
     const rec = await getPlan(id).catch(() => null)
     if (!rec) { err.textContent = 'Ese plano ya no está guardado en este dispositivo.'; renderLibrary(); return }
     const bytes = await rec.data.arrayBuffer()
     idAbierto = id
     // También se copia a GitHub (si ya está igual allá, no sube nada).
-    respaldarEnGitHub({ name: rec.name }, bytes.slice(0))
+    if (!desdePestana) respaldarEnGitHub({ name: rec.name }, bytes.slice(0))
     if (await openBytes(rec.name, bytes)) {
       touchPlan(id)
       if (!rec.thumb) scheduleThumb(id)
+      return true
     }
+    return false
   }
 
   // ---------- Porcentaje de carga ----------
@@ -124,6 +128,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
       // ya están todas las entidades: el texto de Medir toma la altura de las cotas
       if (current && m.curDocument) current.alturaMedir = ajustarTextoMedir(m.curDocument.database)
       propiedades.enganchar()
+      pestanas?.alEscenaLista()
       if ($('carga').hidden) return
       carga.parar(); carga.poner(100, 'Listo'); setTimeout(() => carga.ocultar(), 350)
     })
@@ -132,6 +137,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   let idAbierto = null // id del plano en Mis planos
   let originalAbierto = null // copia del archivo abierto, para Compartir sin cambios
   async function openBytes (name, bytes) {
+    pestanas?.antesDeSalir()
     propiedades.ocultar()
     originalAbierto = new Blob([bytes])
     try {
@@ -253,6 +259,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
         return
       }
       await deletePlan(del.dataset.del).catch(() => {})
+      pestanas?.alBorrarPlan(del.dataset.del)
       renderLibrary()
       return
     }
@@ -261,13 +268,15 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   })
 
   function showLibrary () {
+    pestanas?.antesDeSalir()
     panel.hidden = true
     welcome.hidden = false
+    pestanas?.pintar()
     $('backBtn').hidden = !current
     if (current) $('backBtn').textContent = 'Volver a ' + current.name
     renderLibrary()
   }
-  $('backBtn').addEventListener('click', () => { welcome.hidden = true })
+  $('backBtn').addEventListener('click', () => { welcome.hidden = true; pestanas?.pintar() })
 
   // ---------- Unidades del plano ----------
   const UNIT_NAME = { 0: 'sin unidad', 1: 'pulgadas', 2: 'pies', 4: 'milímetros', 5: 'centímetros', 6: 'metros' }
@@ -314,6 +323,7 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
   function onOpened (m, name) {
     const db = m.curDocument.database
     current = { db, name, fileUnits: db.insunits ?? 0, original: originalAbierto, id: idAbierto }
+    pestanas?.alAbrir(idAbierto, name)
     $('unitSel').value = store.get('visor.unidad.' + name) ?? ''
     applyUnits()
     $('setBtn').hidden = false
@@ -394,8 +404,15 @@ const motor = () => { try { return localStorage.getItem('visor.motor') || 'rust'
     $, getManager: () => manager, getCurrent: () => current,
     savePlanAs, scheduleThumb, renderLibrary,
     deletePlan, dxfADwg,
-    onSaved: (name, bytes, id) => { if (current) { current.name = name; current.id = id; current.original = new Blob([bytes]) } $('fname').textContent = name; setTimeout(() => respaldarEnGitHub({ name }, bytes.buffer), 2500) }
+    onSaved: (name, bytes, id) => { if (current) { pestanas?.alGuardar(current.id, id, name); current.name = name; current.id = id; current.original = new Blob([bytes]) } $('fname').textContent = name; setTimeout(() => respaldarEnGitHub({ name }, bytes.buffer), 2500) }
   })
+  pestanas = initPestanas({
+    $, getManager: () => manager, getCurrent: () => current, dibujo, AcGeBox2d,
+    abrir: (id) => openSaved(id, true),
+    irABiblioteca: () => showLibrary()
+  })
+  pestanas.pintar()
+
 
   renderLibrary()
 }

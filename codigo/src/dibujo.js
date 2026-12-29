@@ -416,6 +416,7 @@ export function initDibujo ({ $, getManager, getCurrent, savePlanAs, deletePlan,
 
   return {
     reset () { setPencil(false); strokes.length = 0; actions.length = 0; setDirty(false); guardado = null; msg('') },
-    get dirty () { return dirty }
+    get dirty () { return dirty },
+    guardar
   }
 }
